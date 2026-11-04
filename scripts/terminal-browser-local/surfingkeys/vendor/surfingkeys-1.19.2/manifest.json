@@ -1,0 +1,60 @@
+{
+   "action": {
+      "default_icon": {
+         "16": "icons/16.png",
+         "48": "icons/48.png"
+      },
+      "default_popup": "pages/popup.html",
+      "default_title": "Surfingkeys"
+   },
+   "author": "brook hong",
+   "background": {
+      "service_worker": "background.js"
+   },
+   "commands": {
+      "closeTab": {
+         "description": "Close the current tab."
+      },
+      "nextTab": {
+         "description": "Go to the next tab."
+      },
+      "previousTab": {
+         "description": "Go to the previous tab."
+      },
+      "proxyThis": {
+         "description": "Toggle current site in autoproxy_hosts."
+      },
+      "restartext": {
+         "description": "Restart this extenstion."
+      }
+   },
+   "content_scripts": [ {
+      "all_frames": true,
+      "css": [ "content.css" ],
+      "js": [ "content.js" ],
+      "match_about_blank": true,
+      "matches": [ "\u003Call_urls>" ],
+      "run_at": "document_start"
+   } ],
+   "description": "Rich shortcuts to click links/switch tabs/scroll, capture pages, use your browser like vim for productivity.",
+   "host_permissions": [ "\u003Call_urls>" ],
+   "icons": {
+      "128": "icons/128.png",
+      "16": "icons/16.png",
+      "48": "icons/48.png"
+   },
+   "incognito": "split",
+   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAneIRqYRqG/0RoYzpWoyeeO8KxxvWZvIabABbeQyHQ2PFOf81j/O5J28HGAEQJ56AptKMTcTeG2qZga9B2u9k98OmRcGp8BDco6fh1vD6/x0fWfehPeub5IcEcQmCd1lBuVa8AtUqV3C+He5rS4g8dB8g8GRlSPPSiDSVNMv+iwKAk7TbM3TKz6DyFO8eCtWXr6wJCcYeJA+Mub7o8DKIHKgv8XH8+GbJGjeeIUBU7mlGlyS7ivdsG1V6D2/Ldx0O1e6sRn7f9jiC4Xy1N+zgZ7BshYbnlbwedomg1d5kuo5m4rS+8BgTchPPkhkvEs62MI4e+fmQd0oGgs7PtMSrTwIDAQAB",
+   "manifest_version": 3,
+   "name": "Surfingkeys",
+   "options_page": "pages/options.html",
+   "permissions": [ "nativeMessaging", "tabs", "history", "bookmarks", "scripting", "storage", "sessions", "downloads", "topSites", "clipboardRead", "clipboardWrite", "proxy", "tts", "downloads.shelf", "favicon", "userScripts", "tabGroups" ],
+   "short_name": "Surfingkeys",
+   "update_url": "https://clients2.google.com/service/update2/crx",
+   "version": "1.19.2",
+   "web_accessible_resources": [ {
+      "extension_ids": [ "*" ],
+      "matches": [ "\u003Call_urls>" ],
+      "resources": [ "_favicon/*", "api.js", "pages/neovim.html", "pages/emoji.tsv", "pages/l10n.json", "pages/frontend.html", "pages/pdf_viewer.html", "pages/pdf_viewer.css", "pages/pdf_viewer.mjs", "pages/shadow.css" ]
+   } ]
+}

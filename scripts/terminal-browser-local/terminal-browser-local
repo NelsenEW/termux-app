@@ -1,0 +1,35 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# Experimental local browser, isolated from desktop/SSH browser profiles.
+TB_BASE=/data/data/com.termyx/files/home/.local/share/terminal-browser-local
+TB_PREFIX=/data/data/com.termyx/files/usr
+export HOME=/data/data/com.termyx/files/home
+export PREFIX="$TB_PREFIX"
+export TERMUX_VERSION="${TERMUX_VERSION:-local-kitty}"
+export TMPDIR="$TB_PREFIX/tmp"
+export XDG_DATA_HOME="$TB_BASE/data"
+export XDG_STATE_HOME="$TB_BASE/state"
+export XDG_CONFIG_HOME="$TB_BASE/config"
+export XDG_CACHE_HOME="$TB_BASE/cache"
+export XDG_RUNTIME_DIR="$HOME/.tb-local-runtime"
+export TERMINAL_BROWSER_AGENT_SOCKET_DIR="$HOME/.tb-local-agent"
+export TERMINAL_BROWSER_DIST_ROOT="$TB_BASE/app"
+export FONTCONFIG_FILE="$TB_BASE/runtime/fonts.conf"
+export SHELL="$TB_PREFIX/bin/sh"
+export PATH="$TB_PREFIX/bin:/system/bin:$PATH"
+export LD_LIBRARY_PATH="$TB_PREFIX/lib"
+unset LD_PRELOAD ELECTRON_RUN_AS_NODE
+mkdir -p "$XDG_RUNTIME_DIR" "$XDG_DATA_HOME" "$XDG_STATE_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+chmod 700 "$XDG_RUNTIME_DIR"
+if [ "${1:-}" = --check ]; then
+  echo "Local experimental terminal-browser v0.13.4-termux.3 (com.termyx)"
+  "$TB_PREFIX/glibc/lib/ld-linux-aarch64.so.1" --list "$TB_BASE/app/electron/pixel" || exit
+  ELECTRON_RUN_AS_NODE=1 "$TB_BASE/app/electron/pixel" -e 'console.log(JSON.stringify({platform:process.platform,arch:process.arch,node:process.version,home:process.env.HOME,dist:process.env.TERMINAL_BROWSER_DIST_ROOT}))' || exit
+  echo "Chromium runs locally with upstream Termux --no-sandbox --disable-gpu flags."
+  exit
+fi
+export ELECTRON_RUN_AS_NODE=1
+if [ -t 0 ] && [ -t 1 ]; then
+  export LD_PRELOAD="$TB_PREFIX/lib/libtermux-exec-ld-preload.so"
+  exec "$TB_PREFIX/bin/python" "$TB_BASE/source/legacy-tty.py" "$TB_BASE/app/electron/pixel" "$TB_BASE/app/cli/dist/main.js" "$@"
+fi
+exec "$TB_BASE/app/electron/pixel" "$TB_BASE/app/cli/dist/main.js" "$@"
