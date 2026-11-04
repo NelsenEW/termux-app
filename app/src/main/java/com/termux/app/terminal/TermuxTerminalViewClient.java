@@ -76,9 +76,11 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
     private List<KeyboardShortcut> mSessionShortcuts;
 
-    private boolean mToolbarShortcutDown;
-    private boolean mCloseSessionShortcutDown;
-    private boolean mPanoShortcutDown;
+    private final com.termux.app.shortcuts.KittyKeyBindings mKittyBindings =
+        new com.termux.app.shortcuts.KittyKeyBindings(new java.io.File(
+            TermuxConstants.TERMUX_HOME_DIR, ".termux/kitty.conf"));
+    private final com.termux.app.shortcuts.KittyShortcutDispatcher mKittyDispatcher =
+        new com.termux.app.shortcuts.KittyShortcutDispatcher(mKittyBindings, this::executeKittyAction);
 
     private static final String LOG_TAG = "TermuxTerminalViewClient";
 
@@ -147,6 +149,67 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      */
     public void onReloadProperties() {
         setSessionShortcuts();
+        reloadKittyKeyBindings(false);
+    }
+
+    public void reloadKittyKeyBindings(boolean announce) {
+        try {
+            mKittyBindings.reload();
+            if (announce) mActivity.showToast("Kitty key bindings reloaded", false);
+        } catch (Exception error) {
+            mActivity.showToast("Key bindings unchanged: " + error.getMessage(), true);
+        }
+    }
+
+    public void editKittyKeyBindings() {
+        com.termux.app.shortcuts.KittyKeyBindingsEditor.show(mActivity, mKittyBindings);
+    }
+
+    public boolean dispatchKittyShortcut(KeyEvent event) {
+        return mKittyDispatcher.handle(event,
+            !mActivity.getProperties().areHardwareKeyboardShortcutsDisabled());
+    }
+
+    @Override
+    public boolean onKeyPreIme(KeyEvent event, TerminalSession session) {
+        return mActivity.handleDictationKey(event) || dispatchKittyShortcut(event);
+    }
+
+    private void executeKittyAction(com.termux.app.shortcuts.KittyKeyBindings.Action action) {
+        TerminalSession session = mActivity.getCurrentSession();
+        switch (action) {
+            case DEVELOPER_MODE: com.termux.app.debug.KittyDebugModes.applyAndAnnounce(mActivity, true); break;
+            case BANKING_MODE: com.termux.app.debug.KittyDebugModes.applyAndAnnounce(mActivity, false); break;
+            case CLIPBOARD_OPEN: mActivity.openClipboardHistory(session); break;
+            case CLIPBOARD_PASTE: doPaste(); break;
+            case SCREENSHOT_COPY: com.termux.app.clipboard.KittyScreenshot.copy(mActivity); break;
+            case DICTATION_TOGGLE: mActivity.toggleDictation(); break;
+            case DICTATION_SETTINGS: mActivity.showDictationSettings(); break;
+            case CONFIG_RELOAD: reloadKittyKeyBindings(true); break;
+            case CONFIG_EDIT: editKittyKeyBindings(); break;
+            case SESSION_NEW: mTermuxTerminalSessionActivityClient.addNewSession(false, null); break;
+            case SESSION_NEXT: mTermuxTerminalSessionActivityClient.switchToSession(true); break;
+            case SESSION_PREVIOUS: mTermuxTerminalSessionActivityClient.switchToSession(false); break;
+            case SESSION_RENAME:
+                if (session != null) mTermuxTerminalSessionActivityClient.renameSession(session);
+                break;
+            case SESSION_CLOSE:
+                if (session != null) mTermuxTerminalSessionActivityClient.closeSession(session);
+                break;
+            case KEYBOARD_TOGGLE: onToggleSoftKeyboardRequest(); break;
+            case TOOLBAR_TOGGLE: mActivity.toggleTerminalToolbar(); break;
+            case SIDEBAR_OPEN: mActivity.getDrawer().openDrawer(Gravity.LEFT); break;
+            case SIDEBAR_CLOSE: mActivity.getDrawer().closeDrawers(); break;
+            case URLS_OPEN: showUrlSelection(); break;
+            case TERMINAL_MENU: mActivity.getTerminalView().showContextMenu(); break;
+            case FONT_INCREASE: changeFontSize(true); break;
+            case FONT_DECREASE: changeFontSize(false); break;
+            case SESSION_1: case SESSION_2: case SESSION_3: case SESSION_4: case SESSION_5:
+            case SESSION_6: case SESSION_7: case SESSION_8: case SESSION_9:
+                mTermuxTerminalSessionActivityClient.switchToSession(
+                    action.ordinal() - com.termux.app.shortcuts.KittyKeyBindings.Action.SESSION_1.ordinal());
+                break;
+        }
     }
 
     /**
@@ -250,83 +313,10 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     public boolean onKeyDown(int keyCode, KeyEvent e, TerminalSession currentSession) {
         if (handleVirtualKeys(keyCode, e, true)) return true;
 
-        // The key-up can belong to Pano after the picker takes focus.
-        if(keyCode==KeyEvent.KEYCODE_V && e.getRepeatCount()==0)mPanoShortcutDown=false;
-        if(keyCode==KeyEvent.KEYCODE_V && mPanoShortcutDown)return true;
-        if(!mActivity.getProperties().areHardwareKeyboardShortcutsDisabled() &&
-            keyCode==KeyEvent.KEYCODE_V && !e.isShiftPressed() &&
-            ((e.isMetaPressed() && !e.isCtrlPressed() && !e.isAltPressed()) ||
-             (e.isCtrlPressed() && e.isAltPressed() && !e.isMetaPressed()))){
-            mPanoShortcutDown=true;
-            if(e.getRepeatCount()==0)mActivity.openPanoClipboard(currentSession);
-            return true;
-        }
-
-        // Close the local terminal session before any key bytes reach SSH/tmux.
-        if (!mActivity.getProperties().areHardwareKeyboardShortcutsDisabled() &&
-            keyCode == KeyEvent.KEYCODE_W && e.isCtrlPressed() && e.isShiftPressed() &&
-            !e.isAltPressed() && !e.isMetaPressed()) {
-            mCloseSessionShortcutDown = true;
-            if (e.getRepeatCount() == 0)
-                mTermuxTerminalSessionActivityClient.closeSession(currentSession);
-            return true;
-        }
-
-        // Use the desktop terminal paste shortcut without sending Ctrl-V to the child.
-        if (!mActivity.getProperties().areHardwareKeyboardShortcutsDisabled() &&
-            keyCode == KeyEvent.KEYCODE_V && e.isCtrlPressed() && e.isShiftPressed() &&
-            !e.isAltPressed() && !e.isMetaPressed()) {
-            if (e.getRepeatCount() == 0) doPaste();
-            return true;
-        }
-
-        if (keyCode == KeyEvent.KEYCODE_Q && mToolbarShortcutDown) return true;
-        if (!mActivity.getProperties().areHardwareKeyboardShortcutsDisabled() &&
-            keyCode == KeyEvent.KEYCODE_Q && e.isCtrlPressed() && e.isAltPressed() &&
-            !e.isShiftPressed() && !e.isMetaPressed()) {
-            mToolbarShortcutDown = true;
-            if (e.getRepeatCount() == 0) mActivity.toggleTerminalToolbar();
-            return true;
-        }
+        if (dispatchKittyShortcut(e)) return true;
 
         if (keyCode == KeyEvent.KEYCODE_ENTER && !currentSession.isRunning()) {
             mTermuxTerminalSessionActivityClient.removeFinishedSession(currentSession);
-            return true;
-        } else if (!mActivity.getProperties().areHardwareKeyboardShortcutsDisabled() &&
-            e.isCtrlPressed() && e.isAltPressed()) {
-            // Get the unmodified code point:
-            int unicodeChar = e.getUnicodeChar(0);
-
-            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN || unicodeChar == 'n'/* next */) {
-                mTermuxTerminalSessionActivityClient.switchToSession(true);
-            } else if (keyCode == KeyEvent.KEYCODE_DPAD_UP || unicodeChar == 'p' /* previous */) {
-                mTermuxTerminalSessionActivityClient.switchToSession(false);
-            } else if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                mActivity.getDrawer().openDrawer(Gravity.LEFT);
-            } else if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
-                mActivity.getDrawer().closeDrawers();
-            } else if (unicodeChar == 'k'/* keyboard */) {
-                onToggleSoftKeyboardRequest();
-            } else if (unicodeChar == 'm'/* menu */) {
-                mActivity.getTerminalView().showContextMenu();
-            } else if (unicodeChar == 'r'/* rename */) {
-                mTermuxTerminalSessionActivityClient.renameSession(currentSession);
-            } else if (unicodeChar == 'c'/* create */) {
-                mTermuxTerminalSessionActivityClient.addNewSession(false, null);
-            } else if (unicodeChar == 'u' /* urls */) {
-                showUrlSelection();
-            } else if (unicodeChar == 'v') {
-                doPaste();
-            } else if (unicodeChar == '+' || e.getUnicodeChar(KeyEvent.META_SHIFT_ON) == '+') {
-                // We also check for the shifted char here since shift may be required to produce '+',
-                // see https://github.com/termux/termux-api/issues/2
-                changeFontSize(true);
-            } else if (unicodeChar == '-') {
-                changeFontSize(false);
-            } else if (unicodeChar >= '1' && unicodeChar <= '9') {
-                int index = unicodeChar - '1';
-                mTermuxTerminalSessionActivityClient.switchToSession(index);
-            }
             return true;
         }
 
@@ -338,15 +328,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
     @Override
     public boolean onKeyUp(int keyCode, KeyEvent e) {
-        if(keyCode==KeyEvent.KEYCODE_V && mPanoShortcutDown){mPanoShortcutDown=false;return true;}
-        if (keyCode == KeyEvent.KEYCODE_Q && mToolbarShortcutDown) {
-            mToolbarShortcutDown = false;
-            return true;
-        }
-        if (keyCode == KeyEvent.KEYCODE_W && mCloseSessionShortcutDown) {
-            mCloseSessionShortcutDown = false;
-            return true;
-        }
+        if (dispatchKittyShortcut(e)) return true;
 
         // If emulator is not set, like if bootstrap installation failed and user dismissed the error
         // dialog, then just exit the activity, otherwise they will be stuck in a broken state.

@@ -1,0 +1,16 @@
+TERMUX KITTY STANDALONE v147 — On-demand debugging modes
+
+Long-press the terminal, then choose Developer / banking mode.
+Banking mode turns both real Android debugging switches off.
+Developer mode turns USB debugging on without a running ADB or Shizuku service.
+One-time setup: adb shell pm grant com.termyx android.permission.WRITE_SECURE_SETTINGS
+
+Terminal commands after installation: kitty-mode bank, kitty-mode dev, kitty-mode status.
+Optional kitty.conf actions: device.banking_mode and device.developer_mode.
+The internal mode receiver is not exported to other apps.
+
+TCP mode must still be initialized after a full phone reboot. These controls
+do not hide ADB or override UOB checks, and do not automatically start Shizuku.
+Includes v146 saved Wispr account identity display; quota retrieval remains unavailable.
+
+Update in place; local terminal sessions stop during APK replacement.

@@ -35,7 +35,19 @@ public final class KittyClipboard {
         ClipData pasted;
         boolean reading;
     }
+    private boolean observing;
+    private final ClipboardManager.OnPrimaryClipChangedListener historyListener = this::captureCurrent;
     public KittyClipboard(TermuxActivity activity) { this.activity = activity; }
+    public void onFocus(boolean focused) {
+        if (focused && !observing) { clipboard().addPrimaryClipChangedListener(historyListener); observing=true; }
+        else if (!focused && observing) { clipboard().removePrimaryClipChangedListener(historyListener); observing=false; }
+        if (focused) captureCurrent();
+    }
+    private void captureCurrent() {
+        if (!foreground() || !activity.hasWindowFocus()) return;
+        try { KittyClipboardHistory.get(activity).remember(clipboard().getPrimaryClip()); }
+        catch (Exception ignored) {}
+    }
     private ClipboardManager clipboard() { return (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE); }
     private Access access(TerminalSession session) { return access.computeIfAbsent(session, unused -> new Access()); }
     private boolean foreground() { return activity.isVisible() && !activity.isFinishing(); }
@@ -61,7 +73,7 @@ public final class KittyClipboard {
                             if (clip == null) return;
                             MAIN.post(() -> {
                                 if (!foreground()) { IO.execute(() -> transaction.fail("EPERM")); return; }
-                                try { clipboard().setPrimaryClip(clip); transaction.done(); }
+                                try { clipboard().setPrimaryClip(clip); KittyClipboardHistory.get(activity).remember(clip); transaction.done(); }
                                 catch (Exception error) { IO.execute(() -> transaction.fail("EIO")); }
                             });
                             writes.remove(session);
@@ -149,6 +161,7 @@ public final class KittyClipboard {
         if (!foreground() || session == null || !session.isRunning()) return;
         ClipData clip;
         try { clip = clipboard().getPrimaryClip(); } catch (Exception error) { return; }
+        KittyClipboardHistory.get(activity).remember(clip);
         paste(session, clip);
     }
 
@@ -193,6 +206,7 @@ public final class KittyClipboard {
                 File file = KittyClipboardData.copy(activity, uri, mime);
                 Uri cached = KittyClipboardProvider.uri(activity, file, mime);
                 ClipData clip = new ClipData("Pasted image", new String[]{mime}, new ClipData.Item(cached));
+                KittyClipboardHistory.get(activity).remember(clip);
                 MAIN.post(() -> {
                     if (!foreground() || !session.isRunning()) return;
                     try {

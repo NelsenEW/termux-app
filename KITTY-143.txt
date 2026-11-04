@@ -1,0 +1,51 @@
+TERMUX KITTY STANDALONE v143 — Wispr dictation inside Kitty
+
+This update includes v142's reloadable keyboard bindings and implements the
+Wispr dictation action. It records the phone microphone and uses the Wispr
+transcription protocol recovered in the earlier Ubuntu prototype. The official
+Wispr Android app and its keyboard-triggered bubble are not involved. No Pano
+update, modified Wispr APK, always-on overlay or global keyboard hook is needed.
+
+First use:
+  1. Update Kitty with Termux-Kitty-Standalone-143.apk; do not uninstall.
+  2. Open a running terminal and press Ctrl+Alt+Space.
+  3. Choose Sign in and complete the ordinary Wispr account sign-in in the
+     browser. Return to Kitty. Account credentials are kept in Kitty's private,
+     no-backup directory, never in this APK or source archive.
+  4. Press Ctrl+Alt+Space and allow Microphone when Android asks. Press the
+     shortcut again to begin recording after the first permission grant.
+  5. Speak, then press Ctrl+Alt+Space again or click Finish. Wispr transcribes
+     and Kitty inserts the text into the terminal where recording started.
+
+Recording is limited to two minutes. A small status panel shows Listening and
+Transcribing. Escape or Cancel discards an active operation. Hiding Kitty stops
+microphone capture. Audio is held in memory, sent to Wispr over TLS for
+transcription, and discarded after success or cancellation. A failed request
+can be retried while its error dialog remains open. Normal Wispr account limits
+apply. The initial protocol preferences select US English.
+
+If you switch Kitty sessions while a request is processing, the transcript is
+held for the original session. Return there and use the dictation shortcut to
+view/insert it. Closed sessions cannot receive results. Insertion removes
+newlines and control characters; Kitty never presses Enter. An SSH/tmux pane
+within the same Kitty session is still that session's current input destination.
+
+Long-press the terminal and choose Wispr dictation account to sign in again or
+sign out. The configurable action is dictation.settings. New default config
+files also bind this action to Ctrl+Alt+Shift+Space. Existing configuration files
+are retained, so add that binding if wanted.
+
+Bindings live in ~/.termux/kitty.conf in Kitty's local Android home. Edit with
+Ctrl+Alt+B or the terminal context menu and Apply; Ctrl+Alt+R reloads file edits.
+The local kitty-reload-settings helper also reloads without restarting sessions.
+Ctrl+Alt+V opens Pano's picker when Kitty is on the connected DeX display.
+Ctrl+Shift+V pastes the current clipboard. Dictation itself also works on the
+phone display and does not require the on-screen keyboard.
+
+Validation details, exact test counts and runtime limitations are recorded in
+artifact-receipt.json. A cloud-fixture test is distinct from physical phone
+microphone, browser sign-in and external-keyboard/DeX acceptance testing.
+
+Installation replaces com.termyx and stops its local terminal/SSH sessions.
+Save local work before choosing Update in My Files. Remote tmux work remains
+on its hosts; reopen Kitty and reconnect. This build requires Android 7+.

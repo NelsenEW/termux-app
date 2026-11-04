@@ -3138,12 +3138,16 @@ public final class TerminalEmulator {
             return;
         }
         try {
+            boolean timing = android.util.Log.isLoggable("KittyTiming", android.util.Log.DEBUG);
+            long started = timing ? System.nanoTime() : 0;
             int[] colors = KittyFrameEdit.apply(image.mImage, image.mFormat, image.mPixelWidth,
                 command.getDecodedImage(), command.getFormat(), x, y, w, h,
                 command.getFrameComposition() == 1);
             if (image.mBitmap != null) image.mBitmap.setPixels(colors, 0, w, x, y, w, h);
             mMainBuffer.updateKittyImagePixels(command.getImageId(), colors, x, y, w, h);
             mAltBuffer.updateKittyImagePixels(command.getImageId(), colors, x, y, w, h);
+            if (timing) android.util.Log.d("KittyTiming", "frame_edit width=" + w + " height=" + h +
+                " edit_ns=" + (System.nanoTime() - started));
         } catch (OutOfMemoryError error) {
             command.setStateFailed(KittyImage.ERROR__ENOSPC, "not enough memory for frame edit");
         }

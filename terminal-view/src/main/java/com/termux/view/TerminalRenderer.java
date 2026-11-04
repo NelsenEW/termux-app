@@ -8,6 +8,7 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.os.Build;
+import android.util.Log;
 
 import com.termux.terminal.TerminalBuffer;
 import com.termux.terminal.TerminalEmulator;
@@ -62,6 +63,10 @@ public final class TerminalRenderer {
     /** Render the terminal to a canvas with at a specified row scroll, and an optional rectangular selection. */
     public final void render(TerminalEmulator mEmulator, Canvas canvas, int topRow,
                              int selectionY1, int selectionY2, int selectionX1, int selectionX2) {
+        boolean timing = Log.isLoggable("KittyTiming", Log.DEBUG);
+        long started = timing ? System.nanoTime() : 0;
+        long cellDrawNanos = 0;
+        int imageCells = 0;
         final boolean reverseVideo = mEmulator.isReverseVideo();
         final int endRow = topRow + mEmulator.mRows;
         final int columns = mEmulator.mColumns;
@@ -146,6 +151,7 @@ public final class TerminalRenderer {
                     }
                     if (imageColumn < 0) imageColumn = 0;
                     if (imageHigh < 0) imageHigh = 0;
+                    long cellStarted = timing ? System.nanoTime() : 0;
                     float left = column * mFontWidth;
                     float top = heightOffset - mFontLineSpacing;
                     int background = TextStyle.decodeBackColor(style);
@@ -157,6 +163,10 @@ public final class TerminalRenderer {
                         KittyPlaceholder placement = mEmulator.getKittyPlaceholder(imageId);
                         if (placement != null) placement.drawCell(canvas, left, top, mFontWidth, mFontLineSpacing,
                             imageRow, imageColumn);
+                    }
+                    if (timing) {
+                        cellDrawNanos += System.nanoTime() - cellStarted;
+                        imageCells++;
                     }
                     previousPlaceholderColor = imageColor;
                     previousPlaceholderRow = imageRow;
@@ -186,6 +196,7 @@ public final class TerminalRenderer {
                             cursorColor, cursorShape, lastRunStyle, reverseVideo || invertCursorTextColor || lastRunInsideSelection);
                     }
 
+                    long cellStarted = timing ? System.nanoTime() : 0;
                     Bitmap bitmap = mEmulator.getScreen().getSixelBitmap(style);
                     if (bitmap != null) {
                         float left = column * mFontWidth;
@@ -193,6 +204,10 @@ public final class TerminalRenderer {
                         Rect bitmapSrcRect = mEmulator.getScreen().getSixelRect(style);
                         RectF bitmapDestRect = new RectF(left, top, left + mFontWidth, top + mFontLineSpacing);
                         canvas.drawBitmap(bitmap, bitmapSrcRect, bitmapDestRect, null);
+                    }
+                    if (timing) {
+                        cellDrawNanos += System.nanoTime() - cellStarted;
+                        imageCells++;
                     }
                     column += 1;
                     currentCharIndex += charsForCodePoint;
@@ -261,6 +276,9 @@ public final class TerminalRenderer {
             drawTextRun(canvas, line, palette, heightOffset, lastRunStartColumn, columnWidthSinceLastRun, lastRunStartIndex, charsSinceLastRun,
                 measuredWidthForRun, cursorColor, cursorShape, lastRunStyle, reverseVideo || invertCursorTextColor || lastRunInsideSelection);
         }
+        if (timing && imageCells > 0) Log.d("KittyTiming", "draw cells=" + imageCells +
+            " cell_ns=" + cellDrawNanos + " render_ns=" + (System.nanoTime() - started) +
+            " hardware=" + canvas.isHardwareAccelerated());
     }
 
     private void drawTextRun(Canvas canvas, char[] text, int[] palette, float y, int startColumn, int runWidthColumns,

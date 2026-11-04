@@ -2,28 +2,39 @@
 
 Our standalone Android Termux port, forked from [termux/termux-app](https://github.com/termux/termux-app).
 
-The initial import is **Kitty Standalone v141**, package `com.termyx`, for
-`arm64-v8a`. It includes Kitty graphics and root-frame updates, JPEG support,
-pixel mouse handling, synchronized screen updates, clipboard and keyboard
-shortcuts, Pano integration, and the v141 background SSH session fix.
-See [the v141 notes](KITTY-141.txt) for that fix and its validation limits.
+The current source matches **Kitty Standalone v152**, package `com.termyx`,
+for `arm64-v8a`, with Android 7.0 (API 24) or newer required. It includes:
 
-Development happens on the default `kitty` branch, preserving the existing
-v139 and v140 commits and upstream Git history. `master` retains the upstream
-branch. The `kitty-v141` tag marks the v141 port update. Upstream documentation
-and licenses are retained below and in the modules.
+- Kitty graphics, JPEG and root-frame updates, pixel mouse handling,
+  synchronized screen updates, and the v141 background SSH session fix.
+- Reloadable keyboard bindings, a binding editor, focused-window screenshots,
+  and native Wispr microphone capture, account sign-in and transcription.
+- Native private clipboard history with Pano-style cards, thumbnails, search,
+  filters and favourites. The external Pano picker is no longer required.
+- Confirmed removal of selected local sessions from the sidebar.
+- Developer/banking mode controls and v151 image-copy optimizations with
+  optional JPEG, frame-input, frame-wait and drawing timing logs.
+
+See the versioned `KITTY-*.txt` notes, including [v148](KITTY-148.txt),
+[v149](KITTY-149.txt), [v151](KITTY-151.txt), and [v152](KITTY-152.txt).
+Timing instrumentation and copy benchmarks do not establish a sustained visible frame rate over SSH and tmux.
+
+Development happens on the default `kitty` branch. This reconciliation retains
+the v139, v140 and v141 commits and upstream Git history; `master` retains the
+upstream branch. The `kitty-v141` tag marks the earlier v141 port update.
+Upstream documentation and licenses are retained below and in the modules.
 
 ## Building this port
 
-The verified v141 build used Java 17, Android SDK 36, NDK `27.1.12297006`, and
-Gradle 9.0.0. The inherited wrapper targets Gradle 9.2.1; it was not used for
-the recorded v141 build. With the verified toolchain installed, run:
+The v152 reconciliation uses Java 17, Android SDK 36, NDK `27.1.12297006`,
+and Gradle 9.0.0. The inherited wrapper targets Gradle 9.2.1; it was not used
+for the recorded check. With the verified toolchain installed, run:
 
 ```sh
 export ANDROID_HOME=/path/to/android-sdk
 export JITPACK_NDK_VERSION=27.1.12297006
-export TERMUX_APP_VERSION_NAME=0.118.0+kitty.standalone.141
-export TERMUX_APK_VERSION_TAG=kitty-standalone-141
+export TERMUX_APP_VERSION_NAME=0.118.0+kitty.standalone.152
+export TERMUX_APK_VERSION_TAG=kitty-standalone-152
 export TERMUX_SPLIT_APKS_FOR_DEBUG_BUILDS=1
 export TERMUX_CUSTOM_KEYSTORE=/path/outside/repo/termux-kitty.jks
 export TERMUX_CUSTOM_KEY_PASSWORD_FILE=/path/outside/repo/signing-password
@@ -36,14 +47,28 @@ Both `app/src/main/cpp/bootstrap-aarch64.zip` and
 tracked. The bootstrap targets this port's package; the stock Termux bootstrap
 is not a replacement. APKs appear in `app/build/outputs/apk/debug/`.
 Signing keys and passwords stay outside Git. Updating an existing installation
-requires its original signing key. The upstream test keystore remains available for disposable builds; it cannot
-produce updates compatible with our existing installation.
+requires its original signing key. The upstream public test keystore remains
+available for disposable builds; omit both custom signing environment variables
+to use it. It cannot produce updates compatible with our existing installation.
 
-The existing v141 build receipt records **235 emulator tests and 20 app tests
-passing**, a successful signed APK build, and matching source hashes. These
-results predate this Git update. Phone keyboard acceptance was still
-pending in that receipt. The inherited upstream GitHub workflows have not been
-adapted to this port's toolchain, single ABI, or private signing process.
+The v152 reconciliation passed **237 emulator tests and 83 app tests**, with
+no failures, errors or skipped tests, and assembled a debug APK using the public
+test keystore. Source hashes match the installed v152 app and terminal sources.
+The earlier v141 receipt recorded 235 emulator tests and 20 app tests.
+No APK from this reconciliation has been installed on the phone. Unit tests and
+APK assembly do not validate live Wispr sign-in/transcription, physical keyboard
+or microphone behavior, or sustained video performance. The inherited upstream
+GitHub workflows have not been adapted to this port's toolchain, single ABI, or
+private signing process.
+
+## Local integration
+
+User bindings live in `~/.termux/kitty.conf`; existing files replace defaults.
+Local CLI wrappers such as `kitty-mode`, `kitty-debug` and
+`kitty-reload-settings`, SSH host configuration, Codex clipboard adapters and
+Chrome/Surfingkeys companions are separately installed tooling, not bundled
+application source. Wispr credentials and clipboard history remain private
+runtime data and are not included here. Wispr quota retrieval is not implemented.
 
 ## Upstream documentation
 

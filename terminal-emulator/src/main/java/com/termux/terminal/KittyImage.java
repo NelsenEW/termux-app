@@ -1,9 +1,11 @@
 package com.termux.terminal;
 
+import android.util.Log;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 
 import java.util.Arrays;
+import java.nio.ByteBuffer;
 import java.util.zip.DataFormatException;
 import java.util.zip.Inflater;
 
@@ -1052,7 +1054,26 @@ public class KittyImage {
         }
     }
 
+    private static volatile Boolean sRgbaBitmapStorage;
+
+    private static boolean usesRgbaBitmapStorage() {
+        Boolean supported = sRgbaBitmapStorage;
+        if (supported != null) return supported;
+        Bitmap sample = Bitmap.createBitmap(new int[]{0xff123456}, 1, 1, Bitmap.Config.ARGB_8888);
+        try {
+            byte[] pixel = new byte[4];
+            sample.copyPixelsToBuffer(ByteBuffer.wrap(pixel));
+            supported = Arrays.equals(pixel, new byte[]{0x12, 0x34, 0x56, (byte) 255});
+            sRgbaBitmapStorage = supported;
+            return supported;
+        } finally {
+            sample.recycle();
+        }
+    }
+
     private boolean decodeJpeg() {
+        boolean timing = Log.isLoggable("KittyTiming", Log.DEBUG);
+        long started = timing ? System.nanoTime() : 0;
         if (mImageDataLength < 4 || (mImageData[0] & 255) != 255 || (mImageData[1] & 255) != 216 ||
             (mImageData[mImageDataLength - 2] & 255) != 255 || (mImageData[mImageDataLength - 1] & 255) != 217) {
             return setStateFailed(ERROR__EBADDATA, "invalid JPEG image data");
@@ -1074,22 +1095,29 @@ public class KittyImage {
                 return setStateFailed(ERROR__ENOSPC, "decoded JPEG exceeds image memory limit");
             }
             byte[] rgba = new byte[(int) length];
-            int[] row = new int[width];
             options.inJustDecodeBounds = false;
             bitmap = BitmapFactory.decodeByteArray(mImageData, 0, mImageDataLength, options);
             if (bitmap == null || bitmap.getWidth() != width || bitmap.getHeight() != height ||
                 bitmap.getAllocationByteCount() > length) {
                 return setStateFailed(ERROR__EBADDATA, "decoding JPEG image failed");
             }
-            for (int y = 0, offset = 0; y < height; y++) {
-                bitmap.getPixels(row, 0, width, 0, y, width, 1);
-                for (int color : row) {
-                    rgba[offset++] = (byte) (color >>> 16);
-                    rgba[offset++] = (byte) (color >>> 8);
-                    rgba[offset++] = (byte) color;
-                    rgba[offset++] = (byte) 255;
+            long decoded = timing ? System.nanoTime() : 0;
+            if (bitmap.getConfig() == Bitmap.Config.ARGB_8888 && bitmap.getRowBytes() == width * 4 && usesRgbaBitmapStorage()) {
+                bitmap.copyPixelsToBuffer(ByteBuffer.wrap(rgba));
+            } else {
+                int[] row = new int[width];
+                for (int y = 0, offset = 0; y < height; y++) {
+                    bitmap.getPixels(row, 0, width, 0, y, width, 1);
+                    for (int color : row) {
+                        rgba[offset++] = (byte) (color >>> 16);
+                        rgba[offset++] = (byte) (color >>> 8);
+                        rgba[offset++] = (byte) color;
+                        rgba[offset++] = (byte) 255;
+                    }
                 }
             }
+            if (timing) Log.d("KittyTiming", "jpeg width=" + width + " height=" + height +
+                " decode_ns=" + (decoded - started) + " copy_ns=" + (System.nanoTime() - decoded));
             mImageData = rgba;
             mImageDataLength = rgba.length;
             mImageDataExpectedLength = rgba.length;

@@ -1,0 +1,30 @@
+TERMUX KITTY STANDALONE v144 — Save Wispr login correctly
+
+Fixes first-login persistence on modern Android. AtomicFile writes to a
+temporary file before renaming it; v143 tried to set permissions on the final
+file before it existed. v144 sets private permissions on the open descriptor.
+The regression test reproduces ENOENT with the old writer and verifies that
+the corrected writer saves and reopens the account with mode 0600.
+
+Sign-in errors received while the browser is visible are now retained and
+shown when returning to Kitty. The waiting message also states that Kitty is
+waiting for Wispr to confirm sign-in.
+
+Update with Termux-Kitty-Standalone-144.apk; do not uninstall. Save local work
+first: updating stops Kitty's local sessions. Remote tmux sessions remain on
+their hosts and can be reconnected.
+
+Retry Sign in once after updating because v143 did not save the failed login.
+Use the same Wispr account in the browser, then return to Kitty. This is the
+client inside Kitty, with its own private session; it does not control the
+official Wispr Android app or copy that app's saved login.
+
+Ctrl+Alt+Space starts recording; press again to transcribe and insert.
+Ctrl+Alt+Shift+Space opens account settings when present in your configuration.
+The terminal context menu also has Wispr dictation account.
+Bindings remain reloadable through ~/.termux/kitty.conf and Ctrl+Alt+R.
+See KITTY-143.txt for the dictation behavior and other default bindings.
+
+Validation and remaining physical-phone acceptance are recorded in
+artifact-receipt.json. Automated login tests use a simulated server response;
+they do not establish successful browser login on your phone.

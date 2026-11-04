@@ -49,6 +49,8 @@ public interface TerminalViewClient {
 
 
 
+    default boolean onKeyPreIme(KeyEvent event, TerminalSession session) { return false; }
+
     boolean onKeyDown(int keyCode, KeyEvent e, TerminalSession session);
 
     boolean onKeyUp(int keyCode, KeyEvent e);

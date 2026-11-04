@@ -1,0 +1,11 @@
+TERMUX KITTY STANDALONE v148 — Native clipboard history
+
+clipboard.open now opens searchable, private clipboard history inside Kitty
+instead of the external Pano picker. History records text and supported images;
+it does not import existing Pano history. Recording and browsing do not require
+Shizuku or the DeX Keys companion. This includes the earlier dictation, screenshot,
+reloadable binding and developer/banking mode features.
+
+Update com.termyx in place with the original signing key. Save local terminal
+work before updating: APK replacement stops local sessions. Remote tmux servers
+remain available for reconnection.

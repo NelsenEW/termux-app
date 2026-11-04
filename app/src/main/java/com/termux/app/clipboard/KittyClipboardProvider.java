@@ -24,14 +24,16 @@ public final class KittyClipboardProvider extends ContentProvider {
     static Uri uri(android.content.Context context, File file, String mime) throws IOException {
         File type = new File(file.getPath() + ".mime");
         if (!type.exists()) Files.write(type.toPath(), mime.getBytes(StandardCharsets.UTF_8));
-        return Uri.parse("content://" + context.getPackageName() + ".clipboard/" + file.getName())
+        String path = file.getParentFile().equals(KittyClipboardHistory.directory(context)) ? "history/" : "";
+        return Uri.parse("content://" + context.getPackageName() + ".clipboard/" + path + file.getName())
             .buildUpon().appendQueryParameter("mime", mime).build();
     }
     private File file(Uri uri) throws FileNotFoundException {
         String name = uri.getLastPathSegment();
-        if (uri.getPathSegments().size() != 1 || name == null || !name.matches("[a-zA-Z0-9_.-]+") || name.endsWith(".mime"))
+        boolean history = uri.getPathSegments().size() == 2 && "history".equals(uri.getPathSegments().get(0));
+        if ((!history && uri.getPathSegments().size() != 1) || name == null || !name.matches("[a-zA-Z0-9_.-]+") || name.endsWith(".mime"))
             throw new FileNotFoundException("Invalid clipboard URI");
-        File file = new File(directory(getContext()), name);
+        File file = new File(history ? KittyClipboardHistory.directory(getContext()) : directory(getContext()), name);
         if (!file.isFile()) throw new FileNotFoundException("Clipboard data no longer available");
         return file;
     }

@@ -1,0 +1,10 @@
+TERMUX KITTY STANDALONE v152 — Remove sessions from the sidebar
+
+Long-press a session in the sidebar. The Set session name dialog now includes
+Remove session. Confirm removal to stop that selected local terminal, disconnect
+its SSH connection, and remove it from the list. Cancel leaves it running.
+Rename and keyboard session-close shortcuts retain their existing behavior.
+Based on v151, retaining its video optimizations.
+
+Install the APK as an update to com.termyx. Do not uninstall. Android stops local
+terminal sessions during app replacement; install when ready to reconnect them.

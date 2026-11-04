@@ -199,6 +199,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         if (!mActivity.isVisible()) return;
 
         ShareUtils.copyTextToClipboard(mActivity, text);
+        com.termux.app.clipboard.KittyClipboardHistory.get(mActivity).remember(android.content.ClipData.newPlainText("Terminal",text));
     }
 
     @Override
@@ -362,7 +363,19 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         TextInputDialogUtils.textInput(mActivity, R.string.title_rename_session, sessionToRename.mSessionName, R.string.action_rename_session_confirm, text -> {
             renameSession(sessionToRename, text);
             termuxSessionListNotifyUpdated();
-        }, -1, null, -1, null, null);
+        }, R.string.action_remove_session, text -> confirmRemoveSession(sessionToRename), -1, null, null);
+    }
+
+    private void confirmRemoveSession(TerminalSession session) {
+        String name = session.mSessionName;
+        if (TextUtils.isEmpty(name)) name = session.getTitle();
+        if (TextUtils.isEmpty(name)) name = mActivity.getString(R.string.terminal_session);
+        new AlertDialog.Builder(mActivity)
+            .setTitle(R.string.action_remove_session)
+            .setMessage(mActivity.getString(R.string.msg_remove_session, name))
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.action_remove_session, (dialog, which) -> closeSession(session))
+            .show();
     }
 
     private void renameSession(TerminalSession sessionToRename, String text) {

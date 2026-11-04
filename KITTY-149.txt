@@ -1,0 +1,9 @@
+TERMUX KITTY STANDALONE v149 — Clipboard cards and favourites
+
+Native clipboard history gains the Pano-style card layout, image thumbnails,
+search, filters, favourites and navigation. Existing v148 history is migrated.
+The interface runs inside Kitty; no external Pano APK or Shizuku service is
+needed to record or browse history.
+
+Update com.termyx in place with the original signing key. Save local terminal
+work before updating; reconnect to remote tmux servers after reopening Kitty.

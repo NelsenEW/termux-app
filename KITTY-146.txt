@@ -1,0 +1,12 @@
+TERMUX KITTY STANDALONE v146 — Wispr account identity
+
+The Wispr account dialog shows the saved email and name when available.
+Older saved sessions work without signing in again. Tokens without an email
+show the actual account ID. Quota is explicitly marked unavailable because
+this integration does not fetch Wispr usage or remaining allowance.
+
+Open the dialog with Ctrl+Alt+Shift+Space. Ctrl+Alt+Space toggles dictation.
+Includes v145 behavior. The external Pano dependency is still present.
+
+Update in place after saving local work; reconnect remote tmux afterward.
+Do not uninstall.

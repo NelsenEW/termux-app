@@ -1,0 +1,23 @@
+TERMUX KITTY STANDALONE v151 — Image-copy optimization and timing
+
+JPEG decoding uses a bulk pixel-buffer copy when a runtime check confirms RGBA
+bitmap storage, tight row stride and the expected bitmap format. Other layouts
+retain the row conversion fallback. Root-frame overwrite edits use row array
+copies when source and destination formats match, preserving blending behavior.
+
+Optional KittyTiming debug logs measure JPEG decode/copy, terminal frame input,
+draw acknowledgement waits and image-cell rendering. Enable with:
+  adb shell setprop log.tag.KittyTiming DEBUG
+Collect with:
+  adb logcat -v threadtime -s KittyTiming
+Disable with:
+  adb shell setprop log.tag.KittyTiming INFO
+
+This includes v150 instrumentation and all v149 clipboard, dictation, keyboard,
+screenshot and debugging features. Unit tests and copy benchmarks are not proof
+of a sustained visible frame rate through SSH and tmux. Full Kitty animation
+frame creation, playback and composition remain outside the supported subset.
+
+Requires Android 7.0/API 24 or newer, arm64-v8a, package com.termyx.
+Save local terminal work before updating in place with the original signing key.
+APK replacement stops local sessions; remote tmux servers can be reconnected.

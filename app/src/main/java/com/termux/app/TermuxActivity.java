@@ -78,15 +78,36 @@ import java.util.Arrays;
  * about memory leaks.
  */
 public final class TermuxActivity extends AppCompatActivity implements ServiceConnection {
-    private final com.termux.app.clipboard.PanoClipboardPicker mPanoPicker =
-        new com.termux.app.clipboard.PanoClipboardPicker(this);
+    public static final String ACTION_RELOAD_KEY_BINDINGS = TermuxConstants.TERMUX_PACKAGE_NAME + ".app.reload_key_bindings";
+    private com.termux.app.dictation.KittyDictation mDictation;
 
-    public void openPanoClipboard(TerminalSession session) { mPanoPicker.open(session); }
+    private com.termux.app.dictation.KittyDictation dictation() {
+        if (mDictation == null) mDictation = new com.termux.app.dictation.KittyDictation(this);
+        return mDictation;
+    }
+
+    public boolean handleDictationKey(android.view.KeyEvent event) { return mDictation != null && mDictation.key(event); }
+    public void toggleDictation() { dictation().toggle(); }
+    public void showDictationSettings() { dictation().settings(); }
+
+    private final com.termux.app.clipboard.KittyClipboardHistoryPicker mClipboardHistoryPicker =
+        new com.termux.app.clipboard.KittyClipboardHistoryPicker(this);
+
+    public void openClipboardHistory(TerminalSession session) { mClipboardHistoryPicker.open(session); }
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        if (mTerminalView != null && mTerminalView.hasFocus() && handleDictationKey(event)) return true;
+        if (mTerminalView != null && mTermuxTerminalViewClient != null && mTerminalView.hasFocus() &&
+            mTermuxTerminalViewClient.dispatchKittyShortcut(event)) return true;
+        return super.dispatchKeyEvent(event);
+    }
 
     @Override
     public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
-        if(focused)mPanoPicker.pasteWhenFocused();
+        if (mTermuxTerminalSessionActivityClient != null) mTermuxTerminalSessionActivityClient.mKittyClipboard.onFocus(focused);
+        if(focused && mDictation != null)mDictation.insertIfFocused();
     }
 
     /**
@@ -331,6 +352,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         TermuxCrashUtils.notifyAppCrashFromCrashLogFile(this, LOG_TAG);
 
         mIsOnResumeAfterOnCreate = false;
+        if (mDictation != null) mDictation.onResume();
     }
 
     @Override
@@ -338,10 +360,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         super.onStop();
 
         Logger.logDebug(LOG_TAG, "onStop");
+        if (mTermuxTerminalSessionActivityClient != null) mTermuxTerminalSessionActivityClient.mKittyClipboard.onFocus(false);
 
         if (mIsInvalidState) return;
 
         mIsVisible = false;
+        if (mDictation != null) mDictation.onStop();
 
         if (mTermuxTerminalSessionActivityClient != null)
             mTermuxTerminalSessionActivityClient.onStop();
@@ -360,6 +384,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         super.onDestroy();
 
         Logger.logDebug(LOG_TAG, "onDestroy");
+        mClipboardHistoryPicker.dismiss();
+        if (mDictation != null) mDictation.close();
 
         if (mIsInvalidState) return;
 
@@ -665,6 +691,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         menu.add(Menu.NONE, CONTEXT_MENU_TOGGLE_KEEP_SCREEN_ON, Menu.NONE, R.string.action_toggle_keep_screen_on).setCheckable(true).setChecked(mPreferences.shouldKeepScreenOn());
         menu.add(Menu.NONE, CONTEXT_MENU_HELP_ID, Menu.NONE, R.string.action_open_help);
         menu.add(Menu.NONE, CONTEXT_MENU_IMPORT_ENVIRONMENT, Menu.NONE, "Import environment");
+        menu.add("Wispr dictation account").setOnMenuItemClickListener(item -> {
+            showDictationSettings();
+            return true;
+        });
+        menu.add("Kitty key bindings").setOnMenuItemClickListener(item -> {
+            mTermuxTerminalViewClient.editKittyKeyBindings();
+            return true;
+        });
+        menu.add("Clipboard history").setOnMenuItemClickListener(item -> { openClipboardHistory(getCurrentSession()); return true; });
+        menu.add("Developer / banking mode").setOnMenuItemClickListener(item -> {
+            com.termux.app.debug.KittyDebugModes.show(this);
+            return true;
+        });
         menu.add(Menu.NONE, CONTEXT_MENU_SETTINGS_ID, Menu.NONE, R.string.action_open_settings);
         menu.add(Menu.NONE, CONTEXT_MENU_REPORT_ID, Menu.NONE, R.string.action_report_issue);
     }
@@ -814,10 +853,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        // Clipboard contents must never enter the generic activity-result logger.
-        if(requestCode==com.termux.app.clipboard.PanoClipboardPicker.REQUEST){
-            mPanoPicker.result(resultCode,data);return;
-        }
         Logger.logVerbose(LOG_TAG, "onActivityResult: requestCode: " + requestCode + ", resultCode: "  + resultCode + ", data: "  + IntentUtils.getIntentString(data));
         if (requestCode == PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION) {
             requestStoragePermission(true);
@@ -827,6 +862,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == com.termux.app.dictation.KittyDictation.MICROPHONE_REQUEST) {
+            showToast(grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
+                ? "Microphone enabled. Press your dictation shortcut to start" : "Microphone permission is required for dictation", true);
+            return;
+        }
         Logger.logVerbose(LOG_TAG, "onRequestPermissionsResult: requestCode: " + requestCode + ", permissions: "  + Arrays.toString(permissions) + ", grantResults: "  + Arrays.toString(grantResults));
         if (requestCode == PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION) {
             requestStoragePermission(true);
@@ -945,6 +985,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         IntentFilter intentFilter = new IntentFilter();
         intentFilter.addAction(TERMUX_ACTIVITY.ACTION_NOTIFY_APP_CRASH);
         intentFilter.addAction(TERMUX_ACTIVITY.ACTION_RELOAD_STYLE);
+        intentFilter.addAction(ACTION_RELOAD_KEY_BINDINGS);
         intentFilter.addAction(TERMUX_ACTIVITY.ACTION_REQUEST_PERMISSIONS);
 
         registerReceiver(mTermuxActivityBroadcastReceiver, intentFilter);
@@ -976,6 +1017,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case TERMUX_ACTIVITY.ACTION_NOTIFY_APP_CRASH:
                         Logger.logDebug(LOG_TAG, "Received intent to notify app crash");
                         TermuxCrashUtils.notifyAppCrashFromCrashLogFile(context, LOG_TAG);
+                        return;
+                    case ACTION_RELOAD_KEY_BINDINGS:
+                        if (mTermuxTerminalViewClient != null) mTermuxTerminalViewClient.reloadKittyKeyBindings(true);
                         return;
                     case TERMUX_ACTIVITY.ACTION_RELOAD_STYLE:
                         Logger.logDebug(LOG_TAG, "Received intent to reload styling");

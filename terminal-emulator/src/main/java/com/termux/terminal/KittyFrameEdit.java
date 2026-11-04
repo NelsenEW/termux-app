@@ -11,6 +11,20 @@ final class KittyFrameEdit {
         int sb = KittyImage.getBytesPerPixel(sourceFormat);
         // Allocate before changing the stored image, so allocation failure cannot leave a partial edit.
         int[] colors = new int[width * height];
+        if (replace && db == sb && source != destination) {
+            for (int row = 0, pixel = 0; row < height; row++) {
+                int start = row * width * sb;
+                System.arraycopy(source, start, destination, ((y + row) * stride + x) * db, width * db);
+                for (int column = 0; column < width; column++, pixel++) {
+                    int offset = start + column * sb;
+                    colors[pixel] = (sb == 4 ? source[offset + 3] & 255 : 255) << 24
+                        | (source[offset] & 255) << 16
+                        | (source[offset + 1] & 255) << 8
+                        | source[offset + 2] & 255;
+                }
+            }
+            return colors;
+        }
         for (int row = 0, pixel = 0; row < height; row++) {
             int d = ((y + row) * stride + x) * db;
             for (int col = 0; col < width; col++, pixel++, d += db) {

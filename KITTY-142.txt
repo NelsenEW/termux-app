@@ -1,0 +1,49 @@
+TERMUX KITTY STANDALONE v142 — reloadable keyboard bindings
+
+Kitty reads ~/.termux/kitty.conf in its local Android home. This file replaces
+the built-in hardware shortcut table; remove a line to pass that chord through
+to the shell, SSH or tmux. Existing termux.properties session shortcuts remain
+separate. Android/Samsung system-reserved keys can still be intercepted first.
+
+Default bindings:
+  Ctrl+Alt+V        Pano clipboard picker (Kitty must be on the DeX display)
+  Ctrl+Shift+V      Current clipboard paste
+  Ctrl+Alt+R        Reload Kitty bindings without restarting sessions
+  Ctrl+Alt+B        Edit bindings and apply immediately
+  Ctrl+Alt+Shift+R  Rename session (Ctrl+Alt+R now reloads bindings)
+  Ctrl+Shift+W      Close session
+
+Long-press the terminal and choose Kitty key bindings to edit or recover a
+configuration with no reload binding. The local kitty-reload-settings helper
+also reloads bindings. Running it on an SSH host does not reach Android.
+termux-reload-settings also reloads bindings when correctly targeting Kitty.
+
+Syntax: bind ctrl+alt+key action
+Key names include space, enter, tab, escape, up/down/left/right, f1 through f12,
+equals, minus and letter/digit names. Use shift+equals for the plus key on US
+keyboards. Ctrl/control, Alt, Shift and Meta/super modifiers are supported.
+Chords must contain Ctrl, Alt or Meta. Whole lines and trailing # comments work.
+Invalid entries, unknown actions, duplicate chords or oversized files reject
+the entire reload and retain the currently active bindings.
+
+Available actions:
+  clipboard.open, clipboard.paste, config.reload, config.edit,
+  session.new, session.next, session.previous, session.rename, session.close,
+  session.1 through session.9, keyboard.toggle, toolbar.toggle,
+  sidebar.open, sidebar.close, urls.open, terminal.menu,
+  font.increase, font.decrease, dictation.toggle.
+
+dictation.toggle is reserved on Ctrl+Alt+Space. It reports that Wispr is not
+connected; it does NOT start recording. Wispr's private recording service
+requires a separate bridge that has not yet been implemented or runtime-tested.
+No Wispr APK or Pano APK is modified by this build.
+
+The old Ctrl+Alt+V paste fallback and hardcoded keyboard handlers were replaced
+by the binding table. Configured actions are checked before the input method
+and before normal activity key dispatch. Unbound chords are passed through.
+
+Installation:
+Save local work, open Termux-Kitty-Standalone-142.apk in My Files, choose Update.
+Do not uninstall. Android replaces the app and stops its local terminal/SSH
+sessions. Remote tmux work remains on the hosts; reopen Kitty and reconnect.
+Physical external-keyboard and DeX picker acceptance require the updated APK.

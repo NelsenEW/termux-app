@@ -227,6 +227,7 @@ public final class TerminalSession extends TerminalOutput {
 
     private boolean mSynchronizedFrameCompleted;
     private boolean mWaitingForFrameDraw;
+    private long mFrameWaitStarted;
     private final Runnable mFrameDrawTimeout = this::resumeInputAfterFrame;
 
     private final Runnable mSynchronizedOutputTimeout = () -> {
@@ -252,7 +253,10 @@ public final class TerminalSession extends TerminalOutput {
 
     private void resumeInputAfterFrame() {
         if (!mWaitingForFrameDraw) return;
+        if (mFrameWaitStarted != 0) android.util.Log.d("KittyTiming",
+            "frame_wait_ns=" + (System.nanoTime() - mFrameWaitStarted));
         mWaitingForFrameDraw = false;
+        mFrameWaitStarted = 0;
         mMainThreadHandler.removeCallbacks(mFrameDrawTimeout);
         mMainThreadHandler.sendEmptyMessage(MSG_NEW_INPUT);
     }
@@ -415,6 +419,8 @@ public final class TerminalSession extends TerminalOutput {
         final byte[] mReceiveBuffer = new byte[64 * 1024];
         int mReceiveOffset;
         int mReceiveLength;
+        long mFrameInputNanos;
+        long mFrameInputBytes;
 
         @Override
         public void handleMessage(Message msg) {
@@ -461,13 +467,26 @@ public final class TerminalSession extends TerminalOutput {
             }
 
             mSynchronizedFrameCompleted = false;
-            mReceiveOffset += mEmulator.appendUntilFrame(
+            boolean timing = android.util.Log.isLoggable("KittyTiming", android.util.Log.DEBUG);
+            long started = timing ? System.nanoTime() : 0;
+            int consumed = mEmulator.appendUntilFrame(
                 mReceiveBuffer, mReceiveOffset, mReceiveLength - mReceiveOffset);
+            mReceiveOffset += consumed;
+            if (timing) {
+                mFrameInputNanos += System.nanoTime() - started;
+                mFrameInputBytes += consumed;
+                if (mSynchronizedFrameCompleted) {
+                    android.util.Log.d("KittyTiming", "frame_input bytes=" + mFrameInputBytes +
+                        " input_ns=" + mFrameInputNanos);
+                    mFrameInputNanos = mFrameInputBytes = 0;
+                }
+            }
             // Hidden tabs cannot acknowledge draws. Waiting for the 250 ms fallback
             // on every text frame limits them to four frames per second, fills the
             // PTY queue, and makes SSH input appear frozen behind stale output.
             if (mSynchronizedFrameCompleted && mClient.isTerminalScreenVisible(TerminalSession.this)) {
                 mWaitingForFrameDraw = true;
+                mFrameWaitStarted = timing ? System.nanoTime() : 0;
                 postDelayed(mFrameDrawTimeout, 250);
             } else {
                 sendEmptyMessage(MSG_NEW_INPUT);

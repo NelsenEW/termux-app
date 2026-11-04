@@ -1,0 +1,14 @@
+TERMUX KITTY STANDALONE v145 — Local screenshot shortcut
+
+Print Screen and Alt+Print can copy the focused Termux window as a PNG image.
+This captures only the app window and needs no Accessibility service, Shizuku,
+background keyboard listener or desktop-wide screen permission.
+
+Existing kitty.conf files replace defaults. After installing v145, add:
+  bind print screenshot.copy
+  bind alt+print screenshot.copy
+Then reload bindings with Ctrl+Alt+R. Print, printscreen and sysrq name the same key.
+If Samsung intercepts Print before the app, use Alt+Print.
+
+Updating Termux stops local sessions. Save work and reconnect remote tmux after
+updating in place. Do not uninstall. This release includes all v144 behavior.
