@@ -389,6 +389,46 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         }
     }
 
+    /** Open a local browser terminal without sending input to the current shell or SSH session. */
+    public void openBrowser() {
+        openBrowser(new File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".local/bin/terminal-browser-local"));
+    }
+
+    void openBrowser(File launcher) {
+        TermuxService service = mActivity.getTermuxService();
+        if (service == null) return;
+
+        String executable = launcher.getAbsolutePath();
+        for (TermuxSession candidate : service.getTermuxSessions()) {
+            TerminalSession terminal = candidate.getTerminalSession();
+            if (terminal != null && terminal.isRunning() &&
+                executable.equals(candidate.getExecutionCommand().executable)) {
+                setCurrentSession(terminal);
+                mActivity.getDrawer().closeDrawers();
+                return;
+            }
+        }
+        if (!launcher.isFile() || !launcher.canExecute()) {
+            mActivity.showToast("Local terminal browser is not installed. Install the executable " +
+                "~/.local/bin/terminal-browser-local in Kitty first.", true);
+            return;
+        }
+        if (service.getTermuxSessionsSize() >= MAX_SESSIONS) {
+            new AlertDialog.Builder(mActivity).setTitle(R.string.title_max_terminals_reached)
+                .setMessage(R.string.msg_max_terminals_reached)
+                .setPositiveButton(android.R.string.ok, null).show();
+            return;
+        }
+        TermuxSession created = service.createTermuxSession(executable, null, null,
+            TermuxConstants.TERMUX_HOME_DIR_PATH, false, "Browser");
+        if (created == null) {
+            mActivity.showToast("Could not start the local terminal browser. Check its launcher and Kitty logs.", true);
+            return;
+        }
+        setCurrentSession(created.getTerminalSession());
+        mActivity.getDrawer().closeDrawers();
+    }
+
     public void addNewSession(boolean isFailSafe, String sessionName) {
         TermuxService service = mActivity.getTermuxService();
         if (service == null) return;

@@ -38,6 +38,16 @@ public class KittyKeyBindingsTest {
         return new KeyEvent(time, time + repeat, action, code, repeat, meta, 3, 0);
     }
 
+    @Test public void browserAndBindingEditorHaveSeparateDefaults() {
+        assertEquals(KittyKeyBindings.Action.BROWSER_OPEN,
+            bindings.action(key(1, 0, KeyEvent.KEYCODE_B, 0, ctrlAlt)));
+        assertEquals(KittyKeyBindings.Action.CONFIG_EDIT,
+            bindings.action(key(1, 0, KeyEvent.KEYCODE_B, 0, ctrlAlt | KeyEvent.META_SHIFT_ON)));
+        assertTrue(dispatcher.handle(key(2, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_B, 0, ctrlAlt), true));
+        assertTrue(dispatcher.handle(key(2, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_B, 0, 0), true));
+        assertEquals(java.util.Collections.singletonList(KittyKeyBindings.Action.BROWSER_OPEN), actions);
+    }
+
     @Test public void defaultsOpenPickerAndKeepPasteSeparate() {
         assertEquals(KittyKeyBindings.Action.CLIPBOARD_OPEN,
             bindings.action(key(1, 0, KeyEvent.KEYCODE_V, 0, ctrlAlt)));

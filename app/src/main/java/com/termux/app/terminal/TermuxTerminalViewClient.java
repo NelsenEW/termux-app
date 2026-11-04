@@ -187,6 +187,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             case DICTATION_SETTINGS: mActivity.showDictationSettings(); break;
             case CONFIG_RELOAD: reloadKittyKeyBindings(true); break;
             case CONFIG_EDIT: editKittyKeyBindings(); break;
+            case BROWSER_OPEN: mTermuxTerminalSessionActivityClient.openBrowser(); break;
             case SESSION_NEW: mTermuxTerminalSessionActivityClient.addNewSession(false, null); break;
             case SESSION_NEXT: mTermuxTerminalSessionActivityClient.switchToSession(true); break;
             case SESSION_PREVIOUS: mTermuxTerminalSessionActivityClient.switchToSession(false); break;

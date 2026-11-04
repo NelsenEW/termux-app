@@ -46,7 +46,7 @@ android {
         applicationId "com.termyx"
         minSdkVersion 24.toInteger()
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
-        versionCode 152
+        versionCode 153
         versionName "0.118.0"
 
         if (appVersionName) versionName = appVersionName

@@ -16,7 +16,7 @@ import java.util.Map;
 public final class KittyKeyBindings {
     public enum Action {
         DEVELOPER_MODE("device.developer_mode"), BANKING_MODE("device.banking_mode"),
-        CLIPBOARD_OPEN("clipboard.open"), CLIPBOARD_PASTE("clipboard.paste"), SCREENSHOT_COPY("screenshot.copy"),
+        BROWSER_OPEN("browser.open"), CLIPBOARD_OPEN("clipboard.open"), CLIPBOARD_PASTE("clipboard.paste"), SCREENSHOT_COPY("screenshot.copy"),
         DICTATION_TOGGLE("dictation.toggle"), DICTATION_SETTINGS("dictation.settings"), CONFIG_RELOAD("config.reload"), CONFIG_EDIT("config.edit"),
         SESSION_NEW("session.new"), SESSION_NEXT("session.next"), SESSION_PREVIOUS("session.previous"),
         SESSION_RENAME("session.rename"), SESSION_CLOSE("session.close"),
@@ -48,7 +48,8 @@ public final class KittyKeyBindings {
         "bind ctrl+alt+space dictation.toggle\n" +
         "bind ctrl+alt+shift+space dictation.settings\n" +
         "bind ctrl+alt+r config.reload\n" +
-        "bind ctrl+alt+b config.edit\n" +
+        "bind ctrl+alt+b browser.open\n" +
+        "bind ctrl+alt+shift+b config.edit\n" +
         "bind ctrl+shift+w session.close\n" +
         "bind ctrl+alt+c session.new\n" +
         "bind ctrl+alt+n session.next\n" +

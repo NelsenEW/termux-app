@@ -2,7 +2,7 @@
 
 Our standalone Android Termux port, forked from [termux/termux-app](https://github.com/termux/termux-app).
 
-The current source matches **Kitty Standalone v152**, package `com.termyx`,
+The current source targets **Kitty Standalone v153**, package `com.termyx`,
 for `arm64-v8a`, with Android 7.0 (API 24) or newer required. It includes:
 
 - Kitty graphics, JPEG and root-frame updates, pixel mouse handling,
@@ -12,11 +12,12 @@ for `arm64-v8a`, with Android 7.0 (API 24) or newer required. It includes:
 - Native private clipboard history with Pano-style cards, thumbnails, search,
   filters and favourites. The external Pano picker is no longer required.
 - Confirmed removal of selected local sessions from the sidebar.
+- A global browser shortcut that opens or selects a dedicated local browser terminal.
 - Developer/banking mode controls and v151 image-copy optimizations with
   optional JPEG, frame-input, frame-wait and drawing timing logs.
 
 See the versioned `KITTY-*.txt` notes, including [v148](KITTY-148.txt),
-[v149](KITTY-149.txt), [v151](KITTY-151.txt), and [v152](KITTY-152.txt).
+[v149](KITTY-149.txt), [v151](KITTY-151.txt), and [v152](KITTY-152.txt), and [v153](KITTY-153.txt).
 Timing instrumentation and copy benchmarks do not establish a sustained visible frame rate over SSH and tmux.
 
 Development happens on the default `kitty` branch. This reconciliation retains
@@ -26,15 +27,15 @@ Upstream documentation and licenses are retained below and in the modules.
 
 ## Building this port
 
-The v152 reconciliation uses Java 17, Android SDK 36, NDK `27.1.12297006`,
+The v153 browser update uses Java 17, Android SDK 36, NDK `27.1.12297006`,
 and Gradle 9.0.0. The inherited wrapper targets Gradle 9.2.1; it was not used
 for the recorded check. With the verified toolchain installed, run:
 
 ```sh
 export ANDROID_HOME=/path/to/android-sdk
 export JITPACK_NDK_VERSION=27.1.12297006
-export TERMUX_APP_VERSION_NAME=0.118.0+kitty.standalone.152
-export TERMUX_APK_VERSION_TAG=kitty-standalone-152
+export TERMUX_APP_VERSION_NAME=0.118.0+kitty.standalone.153
+export TERMUX_APK_VERSION_TAG=kitty-standalone-153
 export TERMUX_SPLIT_APKS_FOR_DEBUG_BUILDS=1
 export TERMUX_CUSTOM_KEYSTORE=/path/outside/repo/termux-kitty.jks
 export TERMUX_CUSTOM_KEY_PASSWORD_FILE=/path/outside/repo/signing-password
@@ -55,7 +56,11 @@ The v152 reconciliation passed **237 emulator tests and 83 app tests**, with
 no failures, errors or skipped tests, and assembled a debug APK using the public
 test keystore. Source hashes match the installed v152 app and terminal sources.
 The earlier v141 receipt recorded 235 emulator tests and 20 app tests.
-No APK from this reconciliation has been installed on the phone. Unit tests and
+The v153 browser update passed **237 emulator tests and 91 app tests**, with
+no failures, errors or skipped tests, and assembled a debug APK signed with the
+original installation certificate. Browser session and input routing tests cover
+launch, reuse, renamed and unrelated sessions, missing launchers and the session limit.
+No APK from this update has been installed on the phone. Unit tests and
 APK assembly do not validate live Wispr sign-in/transcription, physical keyboard
 or microphone behavior, or sustained video performance. The inherited upstream
 GitHub workflows have not been adapted to this port's toolchain, single ABI, or
@@ -64,6 +69,14 @@ private signing process.
 ## Local integration
 
 User bindings live in `~/.termux/kitty.conf`; existing files replace defaults.
+New configurations bind **Ctrl+Alt+B** to `browser.open` and
+**Ctrl+Alt+Shift+B** to `config.edit`. Existing configurations must be edited
+and reloaded to adopt these bindings. The browser action selects a running
+terminal whose execution command is `~/.local/bin/terminal-browser-local`, or
+creates a local session named Browser running that executable. It does not send
+commands into the foreground shell, Codex or SSH connection. The executable,
+local terminal-browser runtime and Surfingkeys setup must be installed separately;
+a missing launcher produces a setup message.
 Local CLI wrappers such as `kitty-mode`, `kitty-debug` and
 `kitty-reload-settings`, SSH host configuration, Codex clipboard adapters and
 Chrome/Surfingkeys companions are separately installed tooling, not bundled

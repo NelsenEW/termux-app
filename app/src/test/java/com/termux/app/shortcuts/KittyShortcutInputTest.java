@@ -41,4 +41,27 @@ public class KittyShortcutInputTest {
         assertFalse(view.onKeyPreIme(KeyEvent.KEYCODE_Z,
             new KeyEvent(20, 20, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_Z, 0)));
     }
+    @Test public void browserShortcutIsConsumedBeforeForegroundTerminalInput() {
+        List<KittyKeyBindings.Action> actions = new ArrayList<>();
+        KittyShortcutDispatcher dispatcher = new KittyShortcutDispatcher(
+            new KittyKeyBindings(new File("unused.conf")), actions::add);
+        TerminalView view = new TerminalView(RuntimeEnvironment.getApplication(), null);
+        TerminalViewClient client = (TerminalViewClient) Proxy.newProxyInstance(
+            TerminalViewClient.class.getClassLoader(), new Class<?>[]{TerminalViewClient.class},
+            (proxy, method, args) -> {
+                if (method.getName().equals("onKeyPreIme")) return dispatcher.handle((KeyEvent) args[0], true);
+                if (method.getReturnType() == boolean.class) return false;
+                if (method.getReturnType() == float.class) return 1f;
+                return null;
+            });
+        view.setTerminalViewClient(client);
+        KeyEvent down = new KeyEvent(10, 10, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_B, 0,
+            KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON);
+        assertTrue(view.onKeyPreIme(KeyEvent.KEYCODE_B, down));
+        assertEquals(java.util.Collections.singletonList(KittyKeyBindings.Action.BROWSER_OPEN), actions);
+        assertTrue(view.onKeyPreIme(KeyEvent.KEYCODE_B,
+            new KeyEvent(10, 11, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_B, 0)));
+        assertFalse(view.onKeyPreIme(KeyEvent.KEYCODE_Z,
+            new KeyEvent(20, 20, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_Z, 0)));
+    }
 }

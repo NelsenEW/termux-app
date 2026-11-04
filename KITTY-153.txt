@@ -1,0 +1,24 @@
+TERMUX KITTY STANDALONE v153 — Global local-browser shortcut
+
+The browser.open action opens a dedicated local Kitty terminal running
+~/.local/bin/terminal-browser-local. Ctrl+Alt+B is its new default binding;
+Ctrl+Alt+Shift+B now opens the binding editor. Hardware shortcuts are handled
+before foreground terminal input, so this also works while using Codex or SSH.
+
+A running terminal launched with that exact executable is selected again,
+even if renamed. Other terminals named Browser are left alone. If no browser
+terminal exists, the normal eight-session limit applies. A missing or
+non-executable launcher shows a setup message without changing existing sessions.
+The app executes the fixed launcher path directly, with no shell command text.
+
+The local launcher, terminal-browser runtime and Surfingkeys configuration must
+be installed separately in Kitty. This action does not open Android Chrome.
+Existing kitty.conf files are retained. To adopt the new defaults, replace the
+previous Ctrl+Alt+B config.edit line with:
+  bind ctrl+alt+b browser.open
+  bind ctrl+alt+shift+b config.edit
+Then reload with Ctrl+Alt+R or the binding editor.
+
+Includes v152 session removal and all earlier clipboard, dictation and graphics
+features. Save local terminal work before updating com.termyx in place with the
+original signing key; APK replacement stops the app's local processes.
