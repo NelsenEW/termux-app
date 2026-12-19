@@ -90,12 +90,15 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         // the first time bell key is pressed and play() is called, since sound may not be loaded
         // quickly enough before the call to play(). https://stackoverflow.com/questions/35435625
         loadBellSoundPool();
+        sendSessionFocusEvent(mActivity.getCurrentSession(), true);
     }
 
     /**
      * Should be called when mActivity.onStop() is called
      */
     public void onStop() {
+        sendAllSessionsFocusOut();
+
         // Store current session in shared preferences so that it can be restored later in
         // {@link #onStart} if needed.
         setCurrentStoredSession();
@@ -105,6 +108,22 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         // Bell is not played in background anyways
         // Related: https://stackoverflow.com/a/28708351/14686958
         releaseBellSoundPool();
+    }
+
+    private void sendSessionFocusEvent(TerminalSession session, boolean focused) {
+        if (session == null || !session.isRunning()) return;
+        TerminalEmulator emulator = session.getEmulator();
+        if (emulator != null) emulator.sendFocusEvent(focused);
+    }
+
+    private void sendAllSessionsFocusOut() {
+        TermuxService service = mActivity.getTermuxService();
+        if (service == null) return;
+        for (TermuxSession termuxSession : service.getTermuxSessions()) {
+            if (termuxSession != null) {
+                sendSessionFocusEvent(termuxSession.getTerminalSession(), false);
+            }
+        }
     }
 
     /**
@@ -309,9 +328,18 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     public void setCurrentSession(TerminalSession session) {
         if (session == null) return;
 
+        TerminalSession previousSession = mActivity.getCurrentSession();
+        if (previousSession != null && previousSession != session) {
+            sendSessionFocusEvent(previousSession, false);
+        }
+
         if (mActivity.getTerminalView().attachSession(session)) {
             // notify about switched session if not already displaying the session
             notifyOfSessionChange();
+        }
+
+        if (mActivity.isVisible()) {
+            sendSessionFocusEvent(session, true);
         }
 
         // We call the following even when the session is already being displayed since config may

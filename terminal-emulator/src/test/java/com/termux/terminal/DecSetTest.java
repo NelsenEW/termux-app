@@ -75,4 +75,29 @@ public class DecSetTest extends TerminalTestCase {
 		enterString("\033[?7hhij").assertLinesAre("abh", "ij ", "   ");
 	}
 
+	/** DECSET 1004, controls focus-in ("\033[I") and focus-out ("\033[O") reporting. */
+	public void testFocusReporting() {
+		withTerminalSized(3, 3);
+
+		mTerminal.sendFocusEvent(false);
+		mTerminal.sendFocusEvent(true);
+		assertEquals("No focus events should be emitted when DECSET 1004 is disabled", "", mOutput.getOutputAndClear());
+
+		enterString("\033[?1004h");
+		mTerminal.sendFocusEvent(false);
+		assertEquals("\033[O", mOutput.getOutputAndClear());
+		mTerminal.sendFocusEvent(true);
+		assertEquals("\033[I", mOutput.getOutputAndClear());
+
+		enterString("\033[?1004l");
+		mTerminal.sendFocusEvent(false);
+		mTerminal.sendFocusEvent(true);
+		assertEquals("", mOutput.getOutputAndClear());
+
+		enterString("\033[?1004h");
+		mTerminal.reset();
+		mTerminal.sendFocusEvent(false);
+		assertEquals("Terminal reset() should disable DECSET 1004", "", mOutput.getOutputAndClear());
+	}
+
 }

@@ -206,7 +206,7 @@ public final class TerminalEmulator {
     private static final int DECSET_BIT_MOUSE_TRACKING_PRESS_RELEASE = 1 << 6;
     /** DECSET 1002 - like 1000, but report moving mouse while pressed. */
     private static final int DECSET_BIT_MOUSE_TRACKING_BUTTON_EVENT = 1 << 7;
-    /** DECSET 1004 - NOT implemented. */
+    /** DECSET 1004 - see {@link #sendFocusEvent(boolean)} */
     private static final int DECSET_BIT_SEND_FOCUS_EVENTS = 1 << 8;
     /** DECSET 1006 - SGR-like mouse protocol (the modern sane choice). */
     private static final int DECSET_BIT_MOUSE_PROTOCOL_SGR = 1 << 9;
@@ -4356,6 +4356,13 @@ public final class TerminalEmulator {
         if (bracketed) mSession.write("\033[200~");
         mSession.write(text);
         if (bracketed) mSession.write("\033[201~");
+    }
+
+    /** If DECSET 1004 is set, report terminal focus-in ("\033[I") or focus-out ("\033[O"). */
+    public void sendFocusEvent(boolean focused) {
+        if (isDecsetInternalBitSet(DECSET_BIT_SEND_FOCUS_EVENTS)) {
+            mSession.write(focused ? "\033[I" : "\033[O");
+        }
     }
 
     /** http://www.vt100.net/docs/vt510-rm/DECSC */
