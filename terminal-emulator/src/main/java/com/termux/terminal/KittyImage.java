@@ -8,6 +8,9 @@ import java.util.Arrays;
 import java.nio.ByteBuffer;
 import java.util.zip.DataFormatException;
 import java.util.zip.Inflater;
+import java.io.File;
+import java.io.RandomAccessFile;
+import java.nio.charset.StandardCharsets;
 
 /**
  * A kitty graphics protocol image received via an `APC _G` command.
@@ -226,6 +229,8 @@ public class KittyImage {
 
     /** The transmission medium passed with the `t` key. */
     protected char mMedium = MEDIUM__DEFAULT;
+    private long mFileOffset;
+    private int mFileSize;
 
     /** The image format passed with the `f` key. */
     protected int mFormat = FORMAT__DEFAULT;
@@ -645,13 +650,23 @@ public class KittyImage {
             case 't': // The transmission medium.
                 if (argValue.length() != 1) return setStateFailed(ERROR__EINVAL, "invalid transmission medium");
                 mMedium = argValue.charAt(0);
-                if (mMedium != MEDIUM__DIRECT) {
-                    // Reading the image data from a file, a temporary file or shared memory is not
-                    // supported. Reading arbitrary files that the terminal has access to on behalf
-                    // of a client is a security concern.
+                if (mMedium != MEDIUM__DIRECT && !((mMedium == 'f' || mMedium == 't') &&
+                        mClient != null && mClient.getKittyImageFileDirectory() != null)) {
                     return setStateFailed(ERROR__ENOTSUP, "unsupported transmission medium");
                 }
                 break;
+            case 'O': {
+                long value = readNumberArg(argValue, 0, IMAGE_DATA__MAX_LENGTH);
+                if (value < 0) return setStateFailed(ERROR__EINVAL, "invalid frame file offset");
+                mFileOffset = value;
+                break;
+            }
+            case 'S': {
+                long value = readNumberArg(argValue, 0, IMAGE_DATA__MAX_LENGTH);
+                if (value < 0) return setStateFailed(ERROR__EINVAL, "invalid frame file size");
+                mFileSize = (int) value;
+                break;
+            }
             case 'o': // The compression.
                 if (argValue.length() != 1 || argValue.charAt(0) != 'z') {
                     return setStateFailed(ERROR__EINVAL, "invalid compression");
@@ -839,7 +854,8 @@ public class KittyImage {
             }
 
             mImageDataExpectedLength = (int) imageDataLength;
-            if (!mCompressed && !ensureImageDataCapacity(mImageDataExpectedLength)) return false;
+            if (mMedium == MEDIUM__DIRECT && !mCompressed &&
+                    !ensureImageDataCapacity(mImageDataExpectedLength)) return false;
         }
 
         // An empty payload can be received as well, so the state is changed even if no character of
@@ -894,11 +910,14 @@ public class KittyImage {
 
             // A client that sends more data than the dimensions it declared is rejected before the
             // memory for the extra data is allocated.
-            if (!mCompressed && mImageDataExpectedLength > 0 && mImageDataLength >= mImageDataExpectedLength) {
+            if (mMedium == MEDIUM__DIRECT && !mCompressed && mImageDataExpectedLength > 0 &&
+                    mImageDataLength >= mImageDataExpectedLength) {
                 return setStateFailed(ERROR__EINVAL, "image data exceeds the " + mImageDataExpectedLength +
                     " bytes required for pixel dimensions " + mPixelWidth + "x" + mPixelHeight);
             }
 
+            if (mMedium != MEDIUM__DIRECT && mImageDataLength >= 4096)
+                return setStateFailed(ERROR__EINVAL, "frame file name is too long");
             if (mImageData == null || mImageDataLength >= mImageData.length) {
                 if (!ensureImageDataCapacity(mImageDataLength + 1)) return false;
             }
@@ -973,6 +992,7 @@ public class KittyImage {
             return setStateFailed(ERROR__EBADDATA, "empty image data");
         }
 
+        if (mMedium != MEDIUM__DIRECT && !readFrameFile()) return false;
         if (mCompressed && !inflateImage()) return false;
         if (mFormat == FORMAT__JPEG && !decodeJpeg()) return false;
 
@@ -1010,6 +1030,41 @@ public class KittyImage {
 
         setState(ImageState.IMAGE_DECODED);
         return true;
+    }
+
+    /** Pixel's file transport shares a reusable mmap buffer; only its path crosses the PTY. */
+    private boolean readFrameFile() {
+        if (!isRawFormat() || mCompressed || mImageDataExpectedLength < 1 ||
+                (mFileSize != 0 && mFileSize != mImageDataExpectedLength))
+            return setStateFailed(ERROR__EINVAL, "invalid raw frame file dimensions or size");
+        try {
+            File root = mClient.getKittyImageFileDirectory().getCanonicalFile();
+            String name = new String(mImageData, 0, mImageDataLength, StandardCharsets.UTF_8);
+            if (name.indexOf('\0') >= 0) return setStateFailed(ERROR__EINVAL, "invalid frame file name");
+            File supplied = new File(name);
+            File file = supplied.getCanonicalFile();
+            if (!supplied.isAbsolute() || !root.equals(file.getParentFile()) ||
+                    !root.equals(supplied.getParentFile().getCanonicalFile()) ||
+                    !supplied.getName().equals(file.getName()) ||
+                    !file.getName().matches("(?:terminal-browser-|tty-graphics-protocol-px-)[0-9-]+\\.rgba") ||
+                    (mMedium == 't' && !file.getName().startsWith("tty-graphics-protocol-px-")))
+                return setStateFailed(ERROR__EINVAL, "frame file is outside the local Pixel buffer directory");
+            try (RandomAccessFile input = new RandomAccessFile(file, "r")) {
+                if (mFileOffset + mImageDataExpectedLength > input.length())
+                    return setStateFailed(ERROR__EBADDATA, "incomplete frame file");
+                byte[] pixels = new byte[mImageDataExpectedLength];
+                input.seek(mFileOffset);
+                input.readFully(pixels);
+                mImageData = pixels;
+                mImageDataLength = pixels.length;
+            }
+            if (mMedium == 't') file.delete();
+            return true;
+        } catch (OutOfMemoryError error) {
+            return setStateFailed(ERROR__ENOSPC, "not enough memory for frame file");
+        } catch (Exception error) {
+            return setStateFailed(ERROR__EBADDATA, "cannot read local frame file");
+        }
     }
 
 

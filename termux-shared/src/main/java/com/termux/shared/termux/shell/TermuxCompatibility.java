@@ -45,8 +45,45 @@ public final class TermuxCompatibility {
             return mapped(root, executable, cwd, arguments, environment);
         }
         if (!isImported()) return new Launch(executable, cwd, arguments, environment);
+        // This runtime is already patched for this app's physical paths. Tracing its browser,
+        // renderers and GPU process through the imported-prefix mapper only adds overhead.
+        String browser = TermuxConstants.TERMUX_HOME_DIR_PATH + "/.local/bin/terminal-browser-local";
+        if (browser.equals(executable) || browser.replace(
+                new File(TermuxConstants.TERMUX_FILES_DIR_PATH).getParent(), ORIGINAL_DATA).equals(executable)) {
+            return nativeBrowser(executable, cwd, arguments, environment);
+        }
         return mapped(new File(TermuxConstants.TERMUX_FILES_DIR_PATH).getParentFile(),
             executable, cwd, arguments, environment);
+    }
+
+    static Launch nativeBrowser(String executable, String cwd, String[] arguments,
+                                String[] environment) {
+        String physical = new File(TermuxConstants.TERMUX_FILES_DIR_PATH).getParent();
+        String prefix = physical + "/files/usr";
+        HashMap<String, String> variables = new HashMap<>();
+        for (String item : environment) {
+            int equals = item.indexOf('=');
+            if (equals > 0) variables.put(item.substring(0, equals),
+                item.substring(equals + 1).replace(ORIGINAL_DATA, physical));
+        }
+        variables.remove("LD_PRELOAD");
+        for (String name : new String[]{"PROOT_LOADER", "PROOT_TMP_DIR",
+                "PROOT_NO_SECCOMP", "PROOT_ASSUME_NEW_SECCOMP"}) variables.remove(name);
+        variables.put("LD_LIBRARY_PATH", prefix + "/lib");
+        variables.put("PATH", prefix + "/bin:/system/bin");
+        // Imported Python otherwise searches the original package's inaccessible stdlib.
+        variables.put("PYTHONHOME", prefix);
+        String directory = cwd.replace(ORIGINAL_DATA, physical);
+        variables.put("PWD", directory);
+        List<String> commandLine = new ArrayList<>();
+        commandLine.add(prefix + "/bin/sh");
+        commandLine.add(executable.replace(ORIGINAL_DATA, physical));
+        for (int i = 1; i < arguments.length; i++) commandLine.add(arguments[i]);
+        List<String> environ = new ArrayList<>();
+        for (Map.Entry<String, String> entry : variables.entrySet())
+            if (entry.getValue() != null) environ.add(entry.getKey() + "=" + entry.getValue());
+        return new Launch(commandLine.get(0), directory,
+            commandLine.toArray(new String[0]), environ.toArray(new String[0]));
     }
 
     public static void mapEnvironment(HashMap<String, String> environment) {

@@ -40,7 +40,7 @@ public final class KittyKeyBindings {
         "# Kitty shortcuts. This file replaces the default bindings.\n" +
         "# Edit locally, then press Ctrl+Alt+R or run kitty-reload-settings.\n" +
         "# Remove a line to let that combination reach the terminal/tmux.\n" +
-        "# Sign in to Wispr using dictation.settings before the first dictation.\n" +
+        "# Dictation defaults to OpenWispr Personal; choose a provider with dictation.settings.\n" +
         "bind print screenshot.copy\n" +
         "bind alt+print screenshot.copy\n" +
         "bind ctrl+alt+v clipboard.open\n" +

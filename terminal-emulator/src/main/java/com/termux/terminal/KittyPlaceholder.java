@@ -45,12 +45,20 @@ public final class KittyPlaceholder {
 
     public void drawCell(Canvas canvas, float left, float top, float cellWidth, float cellHeight,
                          int row, int column) {
+        drawCells(canvas, left, top, cellWidth, cellHeight, row, column, 1);
+    }
+
+    /** Paint adjacent cells of the same image with one clip and bitmap draw. */
+    public void drawCells(Canvas canvas, float left, float top, float cellWidth, float cellHeight,
+                          int row, int column, int count) {
         if (row < 0 || column < 0 || row >= rows || column >= columns) return;
+        count = Math.min(count, columns - column);
+        if (count < 1) return;
         float scale = Math.min(columns * cellWidth / source.width(), rows * cellHeight / source.height());
         float imageLeft = left - column * cellWidth;
         float imageTop = top - row * cellHeight;
         int save = canvas.save();
-        canvas.clipRect(left, top, left + cellWidth, top + cellHeight);
+        canvas.clipRect(left, top, left + count * cellWidth, top + cellHeight);
         canvas.drawBitmap(bitmap, source, new RectF(imageLeft, imageTop,
             imageLeft + source.width() * scale, imageTop + source.height() * scale), paint);
         canvas.restoreToCount(save);

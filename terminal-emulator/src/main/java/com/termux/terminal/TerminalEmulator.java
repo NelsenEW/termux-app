@@ -2997,6 +2997,8 @@ public final class TerminalEmulator {
                 kittyImage.startImage();
             }
             doApcKittyGraphics(kittyImage);
+        } else if (mTerminalControlArgs.length() > 0 && mTerminalControlArgs.charAt(0) == 'A') {
+            mSession.onAudioCommand(mTerminalControlArgs.substring(1));
         } else {
             // All other APC commands are silently ignored, like xterm does.
             if (LOG_ESCAPE_SEQUENCES)
@@ -3031,8 +3033,8 @@ public final class TerminalEmulator {
      * - `q=<quiet level>` for suppressing success and error responses.
      *
      * The following is **not** supported and will result in an `ENOTSUP` error response:
-     * - `t=f`, `t=t` and `t=s` transmission mediums, where the image data is read from a file or
-     *   shared memory. Reading arbitrary files that the terminal has access to on behalf of a
+     * - `t=s` POSIX shared memory. Local Pixel `t=f` and `t=t` raw frame files are supported
+     *   only in the private buffer directory supplied by the client. Reading arbitrary files on behalf of a
      *   client is a security concern, so this is intentionally not implemented.
      * - Animation queues, PNG frame edits, `a=a` (animate) and `a=c` (compose).
      * Root-frame raw RGB/RGBA edits (`a=f,r=1`) and zlib compression are supported.

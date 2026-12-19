@@ -28,6 +28,8 @@ public final class KittyDictation {
     private final TermuxActivity activity;
     private final WisprAccount account;
     private final WisprTranscriber transcriber = new WisprTranscriber();
+    private final OpenWisprTranscriber local = new OpenWisprTranscriber();
+    private boolean localOperation;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     private volatile long operation;
@@ -51,7 +53,8 @@ public final class KittyDictation {
         if (state != State.IDLE) { activity.showToast("Dictation is already in progress", false); return; }
         TerminalSession session = activity.getCurrentSession();
         if (session == null || !session.isRunning()) { activity.showToast("Open a running terminal first", false); return; }
-        if (!account.hasSession()) { settings(); return; }
+        localOperation = usesOpenWispr();
+        if (!localOperation && !account.hasSession()) { wisprSettings(); return; }
         if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             activity.requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, MICROPHONE_REQUEST);
             return;
@@ -59,10 +62,11 @@ public final class KittyDictation {
         target = session;
         state = State.CONNECTING;
         long id = ++operation;
-        showStatus("Connecting to Wispr…");
+        showStatus(localOperation ? "Connecting to OpenWispr…" : "Connecting to Wispr…");
         worker.execute(() -> {
             try {
-                account.credentials();
+                if (localOperation) local.prepare(activity, () -> !current(id));
+                else account.credentials();
                 main.post(() -> {
                     if (!current(id)) return;
                     if (!canUseTarget()) { cancel(); activity.showToast("Return to the original terminal to dictate", true); return; }
@@ -87,7 +91,7 @@ public final class KittyDictation {
             capture = null;
             if (canceled) { cancel(); return; }
             if (error != null) { fail(id, message(error)); return; }
-            if (pcm.length < 8000) { fail(id, "Recording was too short. Please try again"); return; }
+            if (pcm.length < 8000) { if (localOperation) cancel(); else fail(id, "Recording was too short. Please try again"); return; }
             retryAudio = pcm;
             transcribe(id);
         }));
@@ -110,18 +114,23 @@ public final class KittyDictation {
 
     private void transcribe(long id) {
         state = State.TRANSCRIBING;
-        showStatus("Transcribing with Wispr…");
+        showStatus(localOperation ? "Transcribing on device with OpenWispr…" : "Transcribing with Wispr…");
         byte[] pcm = retryAudio;
         worker.execute(() -> {
             try {
-                WisprAccount.Credentials credentials = account.credentials();
-                if (!current(id)) return;
-                String text = transcriber.transcribe(credentials.userId, credentials.accessToken, pcm, () -> !current(id));
+                String text;
+                if (localOperation) {
+                    text = local.transcribe(pcm, () -> !current(id));
+                } else {
+                    WisprAccount.Credentials credentials = account.credentials();
+                    if (!current(id)) return;
+                    text = transcriber.transcribe(credentials.userId, credentials.accessToken, pcm, () -> !current(id));
+                }
                 main.post(() -> {
                     if (!current(id)) return;
                     pendingResult = new DictationResult(target, text);
                     retryAudio = null;
-                    if (pendingResult.text().isEmpty()) { fail(id, "Wispr returned no usable text"); return; }
+                    if (pendingResult.text().isEmpty()) { if (localOperation) cancel(); else fail(id, "Wispr returned no usable text"); return; }
                     state = State.READY;
                     if (!insertIfFocused()) showStatus("Transcript ready · return to the original terminal");
                 });
@@ -143,7 +152,7 @@ public final class KittyDictation {
         EditText editor = new EditText(activity);
         editor.setMinLines(3);
         editor.setText(pendingResult.text());
-        new AlertDialog.Builder(activity).setTitle("Wispr transcript").setView(editor)
+        new AlertDialog.Builder(activity).setTitle(localOperation ? "OpenWispr transcript" : "Wispr transcript").setView(editor)
             .setPositiveButton("Insert", (dialog, which) -> {
                 if (pendingResult != null) pendingResult.update(editor.getText().toString());
                 main.postDelayed(() -> {
@@ -155,23 +164,40 @@ public final class KittyDictation {
     private void fail(long id, String error) {
         if (!current(id)) return;
         state = State.IDLE;
+        if (localOperation) local.cancel();
         hideStatus();
         if (!activity.isVisible()) {
             retryAudio = null;
             deferredError = error;
             return;
         }
-        AlertDialog.Builder dialog = new AlertDialog.Builder(activity).setTitle("Wispr dictation").setMessage(error)
+        AlertDialog.Builder dialog = new AlertDialog.Builder(activity).setTitle(localOperation ? "OpenWispr dictation" : "Wispr dictation").setMessage(error)
             .setNegativeButton("Close", (d, w) -> cancel())
-            .setNeutralButton("Account", (d, w) -> { cancel(); settings(); });
-        if (retryAudio != null) dialog.setPositiveButton("Retry", (d, w) -> {
+            .setNeutralButton("Settings", (d, w) -> { cancel(); settings(); });
+        if (retryAudio != null && !localOperation) dialog.setPositiveButton("Retry", (d, w) -> {
             state = State.TRANSCRIBING;
             transcribe(++operation);
         });
         dialog.setOnCancelListener(d -> cancel()).show();
     }
 
+    private boolean usesOpenWispr() {
+        return activity.getSharedPreferences("kitty-dictation", 0).getBoolean("openwispr", true);
+    }
+
     public void settings() {
+        new AlertDialog.Builder(activity).setTitle("Ctrl+Alt+Space · dictation provider")
+            .setSingleChoiceItems(new String[]{"OpenWispr · on device", "Wispr · cloud account"}, usesOpenWispr() ? 0 : 1,
+                (dialog, which) -> {
+                    cancel();
+                    activity.getSharedPreferences("kitty-dictation", 0).edit().putBoolean("openwispr", which == 0).apply();
+                    dialog.dismiss();
+                    if (which == 1) wisprSettings();
+                })
+            .setNegativeButton("Close", null).show();
+    }
+
+    private void wisprSettings() {
         String message = account.hasSession() ? "Saved Wispr sign-in:\n" + account.accountDetails()
             + "\n\nQuota: unavailable in Kitty. Account usage and remaining allowance are not fetched."
             + "\n\nDictation sends audio to Wispr using this account."
@@ -221,6 +247,7 @@ public final class KittyDictation {
         if (capture != null) capture.stop(true);
         capture = null;
         transcriber.cancel();
+        local.cancel();
         retryAudio = null;
         pendingResult = null;
         deferredError = null;
@@ -242,7 +269,7 @@ public final class KittyDictation {
             return;
         }
         if (state == State.SIGNING_IN) showStatus("Waiting for Wispr to confirm sign-in…");
-        else if (state == State.TRANSCRIBING) showStatus("Transcribing with Wispr…");
+        else if (state == State.TRANSCRIBING) showStatus(localOperation ? "Transcribing on device with OpenWispr…" : "Transcribing with Wispr…");
         else if (state == State.READY && !insertIfFocused()) showStatus("Transcript ready · press your dictation shortcut");
     }
 

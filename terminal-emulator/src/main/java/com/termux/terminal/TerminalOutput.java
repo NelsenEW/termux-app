@@ -29,6 +29,8 @@ public abstract class TerminalOutput {
 
     public void onSynchronizedOutputChanged(boolean enabled) {}
 
+    public void onAudioCommand(String command) {}
+
     /** Notify the terminal client that a bell character (ASCII 7, bell, BEL, \a, ^G)) has been received. */
     public abstract void onBell();
 

@@ -295,6 +295,7 @@ public final class TerminalView extends View {
 
         mTermSession = session;
         mEmulator = null;
+        if (mRenderer != null) mRenderer.clearCompletedFrame();
         mCombiningAccent = 0;
 
         updateSize();
@@ -1056,7 +1057,11 @@ public final class TerminalView extends View {
                 mTextSelectionCursorController.getSelectors(sel);
             }
 
-            mRenderer.render(mEmulator, canvas, mTopRow, sel[0], sel[1], sel[2], sel[3]);
+            if (android.os.Build.VERSION.SDK_INT >= 29 && canvas.isHardwareAccelerated()) {
+                mRenderer.renderCompletedFrame(mEmulator, canvas, getWidth(), getHeight(), mTopRow, sel);
+            } else {
+                mRenderer.render(mEmulator, canvas, mTopRow, sel[0], sel[1], sel[2], sel[3]);
+            }
 
             // render the text selection handles
             renderTextSelection();

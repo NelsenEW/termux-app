@@ -226,6 +226,12 @@ public final class TerminalSession extends TerminalOutput {
     }
 
     private boolean mSynchronizedFrameCompleted;
+    private TerminalAudioPlayer mAudioPlayer;
+
+    @Override public void onAudioCommand(String command) {
+        if (mAudioPlayer == null) mAudioPlayer = new TerminalAudioPlayer(this::write);
+        mAudioPlayer.accept(command, mClient.isTerminalScreenVisible(this));
+    }
     private boolean mWaitingForFrameDraw;
     private long mFrameWaitStarted;
     private final Runnable mFrameDrawTimeout = this::resumeInputAfterFrame;
@@ -286,6 +292,7 @@ public final class TerminalSession extends TerminalOutput {
 
     /** Cleanup resources when the process exits. */
     void cleanupResources(int exitStatus) {
+        if (mAudioPlayer != null) mAudioPlayer.close();
         synchronized (this) {
             mShellPid = -1;
             mShellExitStatus = exitStatus;

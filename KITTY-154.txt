@@ -1,0 +1,22 @@
+TERMUX KITTY STANDALONE v154 — Local Pixel browser playback path
+
+Pixel can hand local raw RGB/RGBA frame buffers to Kitty using file transport.
+Only buffer paths cross the terminal stream, avoiding inline base64 pixel parsing
+and compression. Reusable mmap-backed files (t=f) and disposable patches (t=t)
+are accepted in Kitty's private prefix tmp directory, with Pixel buffer names.
+Dimensions, offsets and sizes are checked. General file reads and POSIX shared
+memory remain unsupported. The transport is probed automatically by Pixel.
+
+Adjacent Unicode image cells now share a bitmap draw per row segment. Text,
+different images, source coordinates and backgrounds split these segments.
+This reduces full-view image draw calls from rows*columns to roughly rows.
+
+The fixed ~/.local/bin/terminal-browser-local launcher runs directly with this
+app's physical paths rather than through the imported-prefix PRoot mapper.
+Imported shell and SSH sessions keep their existing launch path. The browser
+runtime must already be prepared for com.termyx physical paths, as installed by
+the local-browser setup. GPU acceleration remains a runtime configuration.
+
+Includes v153 browser shortcut, Surfingkeys helpers and earlier graphics features.
+Save local terminal work before updating com.termyx in place with the original
+signing key; APK replacement stops the app's local processes.

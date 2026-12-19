@@ -10,6 +10,9 @@ import androidx.annotation.Nullable;
  */
 public interface TerminalSessionClient {
 
+    /** Private directory containing local Pixel frame buffers, or null to disable file transport. */
+    default java.io.File getKittyImageFileDirectory() { return null; }
+
     /** Whether this session has a visible view that can acknowledge a drawn frame. */
     default boolean isTerminalScreenVisible(@NonNull TerminalSession session) {
         return false;

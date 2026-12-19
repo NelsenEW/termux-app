@@ -1,0 +1,28 @@
+Playback fix v154 validation — 2026-11-04
+
+Built from fccacbd12145534d116ef41c002edb3ddcb539a0 in isolated worktrees.
+338 tests passed: terminal-emulator 237, termux-shared 1, app 100.
+
+On Samsung SM-S918B, using the app UID and an Android hardware canvas:
+  Per-cell baseline: 9000 bitmap draws, 13.338 ms recording, 31.402 ms render.
+  Batched: 50 bitmap draws, 0.288 ms recording, 3.245 ms render.
+  Each path: 30 successful sync frames, zero dropped benchmark frames.
+This isolates image drawing; it is not a YouTube FPS or end-to-end measurement.
+
+On-device Pixel file queries: reusable t=f returned OK and retained the buffer;
+temporary t=t returned OK and deleted the patch. Private prefix directory verified.
+Native Python stdlib, PTY creation and Electron Node work outside PRoot.
+
+The signed APK matches the installed v153 signing certificate. Its code and
+resources were checked unchanged after re-signing with the existing Kitty key.
+APK SHA256: 94e392d762eb538f3e8ec378c8579290504789fca23d9a964e6b177509e1f15c
+APK: /sdcard/Download/Termux-Kitty/termux-app_kitty-standalone-154_arm64-v8a.apk
+
+Installed and verified as versionCode 154 on SM-S918B after user authorization.
+The initial detached pm install returned a Binder transaction error; adb install -r
+succeeded. Live YouTube playback still needs measurement.
+The connected DeX monitor is currently 1920x1080 at 60 Hz.
+
+Remote build: foodlink-pc2:/tmp/artifact/kitty-playback-fix-154
+Logs: playback-full-checks.log, playback-final-build.log,
+      device-frame-file-probe.log, device-draw-benchmark-paced.log, validation.json

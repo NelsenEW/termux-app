@@ -40,6 +40,22 @@ public final class TerminalRenderer {
 
     private final float[] asciiMeasures = new float[127];
 
+    private KittyPlaceholder mPlaceholder;
+    private int mPlaceholderColumn, mPlaceholderImageRow, mPlaceholderImageColumn;
+    private int mPlaceholderCount, mPlaceholderBackground;
+
+    private CompletedFrame mCompletedFrame;
+
+    public void clearCompletedFrame() { mCompletedFrame = null; }
+
+    @android.annotation.TargetApi(29)
+    public void renderCompletedFrame(TerminalEmulator emulator, Canvas canvas, int width, int height,
+                                     int topRow, int[] selection) {
+        if (mCompletedFrame == null) mCompletedFrame = new CompletedFrame();
+        mCompletedFrame.draw(canvas, width, height, emulator.isSynchronizedOutputActive(),
+            frame -> render(emulator, frame, topRow, selection[0], selection[1], selection[2], selection[3]));
+    }
+
     public TerminalRenderer(int textSize, Typeface typeface) {
         mTextSize = textSize;
         mTypeface = typeface;
@@ -64,6 +80,8 @@ public final class TerminalRenderer {
     public final void render(TerminalEmulator mEmulator, Canvas canvas, int topRow,
                              int selectionY1, int selectionY2, int selectionX1, int selectionX2) {
         boolean timing = Log.isLoggable("KittyTiming", Log.DEBUG);
+        mPlaceholderCount = 0;
+        mPlaceholder = null;
         long started = timing ? System.nanoTime() : 0;
         long cellDrawNanos = 0;
         int imageCells = 0;
@@ -151,23 +169,27 @@ public final class TerminalRenderer {
                     }
                     if (imageColumn < 0) imageColumn = 0;
                     if (imageHigh < 0) imageHigh = 0;
-                    long cellStarted = timing ? System.nanoTime() : 0;
-                    float left = column * mFontWidth;
-                    float top = heightOffset - mFontLineSpacing;
                     int background = TextStyle.decodeBackColor(style);
                     if ((background & 0xff000000) != 0xff000000) background = palette[background];
-                    mTextPaint.setColor(background);
-                    canvas.drawRect(left, top, left + mFontWidth, top + mFontLineSpacing, mTextPaint);
+                    KittyPlaceholder placement = null;
                     if (imageHigh < 256) {
                         long imageId = ((long) imageHigh << 24) | imageColor;
-                        KittyPlaceholder placement = mEmulator.getKittyPlaceholder(imageId);
-                        if (placement != null) placement.drawCell(canvas, left, top, mFontWidth, mFontLineSpacing,
-                            imageRow, imageColumn);
+                        placement = mEmulator.getKittyPlaceholder(imageId);
                     }
-                    if (timing) {
-                        cellDrawNanos += System.nanoTime() - cellStarted;
-                        imageCells++;
+                    if (mPlaceholderCount > 0 && (placement != mPlaceholder ||
+                            background != mPlaceholderBackground || imageRow != mPlaceholderImageRow ||
+                            imageColumn != mPlaceholderImageColumn + mPlaceholderCount)) {
+                        cellDrawNanos += flushPlaceholder(canvas, heightOffset, timing);
                     }
+                    if (mPlaceholderCount == 0) {
+                        mPlaceholder = placement;
+                        mPlaceholderBackground = background;
+                        mPlaceholderColumn = column;
+                        mPlaceholderImageRow = imageRow;
+                        mPlaceholderImageColumn = imageColumn;
+                    }
+                    mPlaceholderCount++;
+                    if (timing) imageCells++;
                     previousPlaceholderColor = imageColor;
                     previousPlaceholderRow = imageRow;
                     previousPlaceholderColumn = imageColumn;
@@ -181,6 +203,7 @@ public final class TerminalRenderer {
                     lastRunFontWidthMismatch = false;
                     continue;
                 }
+                cellDrawNanos += flushPlaceholder(canvas, heightOffset, timing);
                 previousPlaceholderColor = -1;
                 previousPlaceholderRow = previousPlaceholderColumn = -1;
                 if (TextStyle.isTerminalBitmap(style)) {
@@ -266,6 +289,7 @@ public final class TerminalRenderer {
                 }
             }
 
+            cellDrawNanos += flushPlaceholder(canvas, heightOffset, timing);
             final int columnWidthSinceLastRun = columns - lastRunStartColumn;
             final int charsSinceLastRun = currentCharIndex - lastRunStartIndex;
             int cursorColor = lastRunInsideCursor ? mEmulator.mColors.mCurrentColors[TextStyle.COLOR_INDEX_CURSOR] : 0;
@@ -279,6 +303,21 @@ public final class TerminalRenderer {
         if (timing && imageCells > 0) Log.d("KittyTiming", "draw cells=" + imageCells +
             " cell_ns=" + cellDrawNanos + " render_ns=" + (System.nanoTime() - started) +
             " hardware=" + canvas.isHardwareAccelerated());
+    }
+
+    private long flushPlaceholder(Canvas canvas, float heightOffset, boolean timing) {
+        if (mPlaceholderCount == 0) return 0;
+        long started = timing ? System.nanoTime() : 0;
+        float left = mPlaceholderColumn * mFontWidth;
+        float top = heightOffset - mFontLineSpacing;
+        mTextPaint.setColor(mPlaceholderBackground);
+        canvas.drawRect(left, top, left + mPlaceholderCount * mFontWidth,
+            top + mFontLineSpacing, mTextPaint);
+        if (mPlaceholder != null) mPlaceholder.drawCells(canvas, left, top, mFontWidth,
+            mFontLineSpacing, mPlaceholderImageRow, mPlaceholderImageColumn, mPlaceholderCount);
+        mPlaceholderCount = 0;
+        mPlaceholder = null;
+        return timing ? System.nanoTime() - started : 0;
     }
 
     private void drawTextRun(Canvas canvas, char[] text, int[] palette, float y, int startColumn, int runWidthColumns,

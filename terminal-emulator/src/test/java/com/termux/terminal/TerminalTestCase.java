@@ -20,6 +20,10 @@ public abstract class TerminalTestCase extends TestCase {
 		final ByteArrayOutputStream baos = new ByteArrayOutputStream();
 		public final List<ChangedTitle> titleChanges = new ArrayList<>();
 		public final List<String> clipboardPuts = new ArrayList<>();
+
+        public final List<String> audioCommands = new ArrayList<>();
+
+        @Override public void onAudioCommand(String command) { audioCommands.add(command); }
 		public int bellsRung = 0;
 		public int colorsChanged = 0;
 

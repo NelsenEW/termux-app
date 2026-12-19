@@ -6,8 +6,14 @@ import androidx.annotation.Nullable;
 import com.termux.shared.logger.Logger;
 import com.termux.terminal.TerminalSession;
 import com.termux.terminal.TerminalSessionClient;
+import com.termux.shared.termux.TermuxConstants;
+import java.io.File;
 
 public class TermuxTerminalSessionClientBase implements TerminalSessionClient {
+
+    @Override public File getKittyImageFileDirectory() {
+        return new File(TermuxConstants.TERMUX_PREFIX_DIR_PATH, "tmp");
+    }
 
     public TermuxTerminalSessionClientBase() {
     }
