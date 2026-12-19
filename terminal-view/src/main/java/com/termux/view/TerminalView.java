@@ -126,6 +126,14 @@ public final class TerminalView extends View {
     private String[] mAutoFillHints = new String[0];
 
     private final boolean mAccessibilityEnabled;
+    private boolean mInvalidatePending = false;
+    private final Runnable mFrameInvalidateRunnable = new Runnable() {
+        @Override
+        public void run() {
+            mInvalidatePending = false;
+            invalidate();
+        }
+    };
 
     /** The {@link KeyEvent} is generated from a virtual keyboard, like manually with the {@link KeyEvent#KeyEvent(int, int)} constructor. */
     public final static int KEY_EVENT_SOURCE_VIRTUAL_KEYBOARD = KeyCharacterMap.VIRTUAL_KEYBOARD; // -1
@@ -260,7 +268,9 @@ public final class TerminalView extends View {
         });
         mScroller = new Scroller(context);
         AccessibilityManager am = (AccessibilityManager) context.getSystemService(Context.ACCESSIBILITY_SERVICE);
-        mAccessibilityEnabled = am.isEnabled();
+        // Only treat screen readers (touch exploration) as needing per-frame full-text content descriptions;
+        // background automation/guard accessibility services otherwise trigger getText() + IPC on every chunk.
+        mAccessibilityEnabled = am != null && am.isTouchExplorationEnabled();
     }
 
 
@@ -522,7 +532,10 @@ public final class TerminalView extends View {
 
         mEmulator.clearScrollCounter();
 
-        invalidate();
+        if (!mInvalidatePending) {
+            mInvalidatePending = true;
+            postOnAnimation(mFrameInvalidateRunnable);
+        }
         if (mAccessibilityEnabled) setContentDescription(getText());
     }
 
@@ -1487,6 +1500,8 @@ public final class TerminalView extends View {
 
     @Override
     protected void onDetachedFromWindow() {
+        removeCallbacks(mFrameInvalidateRunnable);
+        mInvalidatePending = false;
         super.onDetachedFromWindow();
 
         if (mTextSelectionCursorController != null) {

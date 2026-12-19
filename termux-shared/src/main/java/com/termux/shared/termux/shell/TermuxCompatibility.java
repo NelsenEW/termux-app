@@ -45,15 +45,60 @@ public final class TermuxCompatibility {
             return mapped(root, executable, cwd, arguments, environment);
         }
         if (!isImported()) return new Launch(executable, cwd, arguments, environment);
+        // Binaries under compat/native-bin (and restore SSH wrappers) are patched for com.termyx's
+        // physical paths and run directly without proot's ptrace syscall overhead.
+        String physical = new File(TermuxConstants.TERMUX_FILES_DIR_PATH).getParent();
+        String physExec = executable.replace(ORIGINAL_DATA, physical);
+        String nativeBinPrefix = COMPAT_PATH + "/native-bin/";
+        if (physExec.startsWith(nativeBinPrefix) ||
+            physExec.equals(TermuxConstants.TERMUX_HOME_DIR_PATH + "/.local/bin/kitty-restore-nelsenzen") ||
+            physExec.equals(TermuxConstants.TERMUX_HOME_DIR_PATH + "/.local/bin/kitty-restore-nelsen-klass")) {
+            return nativeDirect(physExec, cwd, arguments, environment);
+        }
         // This runtime is already patched for this app's physical paths. Tracing its browser,
         // renderers and GPU process through the imported-prefix mapper only adds overhead.
         String browser = TermuxConstants.TERMUX_HOME_DIR_PATH + "/.local/bin/terminal-browser-local";
-        if (browser.equals(executable) || browser.replace(
-                new File(TermuxConstants.TERMUX_FILES_DIR_PATH).getParent(), ORIGINAL_DATA).equals(executable)) {
+        if (browser.equals(executable) || browser.replace(physical, ORIGINAL_DATA).equals(executable)) {
             return nativeBrowser(executable, cwd, arguments, environment);
         }
         return mapped(new File(TermuxConstants.TERMUX_FILES_DIR_PATH).getParentFile(),
             executable, cwd, arguments, environment);
+    }
+
+    static Launch nativeDirect(String physicalExecutable, String cwd, String[] arguments,
+                               String[] environment) {
+        String physical = new File(TermuxConstants.TERMUX_FILES_DIR_PATH).getParent();
+        String prefix = physical + "/files/usr";
+        HashMap<String, String> variables = new HashMap<>();
+        for (String item : environment) {
+            int equals = item.indexOf('=');
+            if (equals > 0) variables.put(item.substring(0, equals),
+                item.substring(equals + 1).replace(ORIGINAL_DATA, physical));
+        }
+        variables.remove("LD_PRELOAD");
+        for (String name : new String[]{"PROOT_LOADER", "PROOT_TMP_DIR",
+                "PROOT_NO_SECCOMP", "PROOT_ASSUME_NEW_SECCOMP"}) variables.remove(name);
+        variables.put("HOME", physical + "/files/home");
+        variables.put("PREFIX", prefix);
+        variables.put("TMPDIR", prefix + "/tmp");
+        variables.put("LD_LIBRARY_PATH", prefix + "/lib");
+        variables.put("PATH", COMPAT_PATH + "/native-bin:" + physical + "/files/home/.local/bin:" + prefix + "/bin:/system/bin");
+        variables.put("TERMINFO", prefix + "/share/terminfo");
+        variables.put("SSL_CERT_FILE", prefix + "/etc/tls/cert.pem");
+        variables.put("TERM", "xterm-kitty");
+        variables.put("TERM_PROGRAM", "termux-kitty");
+        String directory = cwd.replace(ORIGINAL_DATA, physical);
+        if (!new File(directory).isDirectory()) directory = physical + "/files/home";
+        variables.put("PWD", directory);
+        List<String> commandLine = new ArrayList<>();
+        commandLine.add(physicalExecutable);
+        for (int i = 1; i < arguments.length; i++)
+            commandLine.add(arguments[i].replace(ORIGINAL_DATA, physical));
+        List<String> environ = new ArrayList<>();
+        for (Map.Entry<String, String> entry : variables.entrySet())
+            if (entry.getValue() != null) environ.add(entry.getKey() + "=" + entry.getValue());
+        return new Launch(commandLine.get(0), directory,
+            commandLine.toArray(new String[0]), environ.toArray(new String[0]));
     }
 
     static Launch nativeBrowser(String executable, String cwd, String[] arguments,
