@@ -43,7 +43,7 @@ android {
     }
 
     defaultConfig {
-        applicationId "com.termyx"
+        applicationId "com.termux"
         minSdkVersion 24.toInteger()
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
         versionCode 159
@@ -54,8 +54,8 @@ android {
 
         buildConfigField "String", "TERMUX_PACKAGE_VARIANT", "\"" + project.ext.packageVariant + "\"" // Used by TermuxApplication class
 
-        manifestPlaceholders.TERMUX_PACKAGE_NAME = "com.termyx"
-        manifestPlaceholders.TERMUX_APP_NAME = "Termux Kitty"
+        manifestPlaceholders.TERMUX_PACKAGE_NAME = "com.termux"
+        manifestPlaceholders.TERMUX_APP_NAME = "Termux"
         manifestPlaceholders.TERMUX_API_APP_NAME = "Termux:API"
         manifestPlaceholders.TERMUX_BOOT_APP_NAME = "Termux:Boot"
         manifestPlaceholders.TERMUX_FLOAT_APP_NAME = "Termux:Float"

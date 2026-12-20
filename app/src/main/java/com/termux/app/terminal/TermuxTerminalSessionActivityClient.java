@@ -420,6 +420,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
     /** Direct zero-proot launcher for nelsenzen tmux (Rex-style mobile session). */
     public static File getDefaultNativeLauncher() {
+        File local = new File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".local/bin/nelsenzen");
+        if (local.isFile() && local.canExecute()) return local;
         return new File(TermuxConstants.TERMUX_FILES_DIR_PATH, "compat/native-bin/nelsenzen");
     }
 
