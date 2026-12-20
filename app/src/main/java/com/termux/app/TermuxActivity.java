@@ -446,6 +446,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         if (intent != null && intent.getExtras() != null) {
                             launchFailsafe = intent.getExtras().getBoolean(TERMUX_ACTIVITY.EXTRA_FAILSAFE_SESSION, false);
                         }
+                        if (!launchFailsafe && mTermuxTerminalSessionActivityClient.hasDefaultNativeLauncher() &&
+                            mTermuxTerminalSessionActivityClient.openNelsenzen()) {
+                            return;
+                        }
                         mTermuxTerminalSessionActivityClient.addNewSession(launchFailsafe, null);
                     } catch (WindowManager.BadTokenException e) {
                         // Activity finished - ignore.
@@ -699,6 +703,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mTermuxTerminalViewClient.editKittyKeyBindings();
             return true;
         });
+        if (mTermuxTerminalSessionActivityClient != null && mTermuxTerminalSessionActivityClient.hasDefaultNativeLauncher()) {
+            menu.add("Connect nelsenzen (native)").setOnMenuItemClickListener(item -> {
+                mTermuxTerminalSessionActivityClient.openNelsenzen();
+                return true;
+            });
+        }
         menu.add("Clipboard history").setOnMenuItemClickListener(item -> { openClipboardHistory(getCurrentSession()); return true; });
         menu.add("Developer / banking mode").setOnMenuItemClickListener(item -> {
             com.termux.app.debug.KittyDebugModes.show(this);

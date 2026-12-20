@@ -418,6 +418,45 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         }
     }
 
+    /** Direct zero-proot launcher for nelsenzen tmux (Rex-style mobile session). */
+    public static File getDefaultNativeLauncher() {
+        return new File(TermuxConstants.TERMUX_FILES_DIR_PATH, "compat/native-bin/nelsenzen");
+    }
+
+    public boolean hasDefaultNativeLauncher() {
+        File launcher = getDefaultNativeLauncher();
+        return launcher.isFile() && launcher.canExecute();
+    }
+
+    public boolean openNelsenzen() {
+        File launcher = getDefaultNativeLauncher();
+        TermuxService service = mActivity.getTermuxService();
+        if (service == null || !launcher.isFile() || !launcher.canExecute()) return false;
+
+        String executable = launcher.getAbsolutePath();
+        for (TermuxSession candidate : service.getTermuxSessions()) {
+            TerminalSession terminal = candidate.getTerminalSession();
+            if (terminal != null && terminal.isRunning() &&
+                executable.equals(candidate.getExecutionCommand().executable)) {
+                setCurrentSession(terminal);
+                mActivity.getDrawer().closeDrawers();
+                return true;
+            }
+        }
+        if (service.getTermuxSessionsSize() >= MAX_SESSIONS) {
+            new AlertDialog.Builder(mActivity).setTitle(R.string.title_max_terminals_reached)
+                .setMessage(R.string.msg_max_terminals_reached)
+                .setPositiveButton(android.R.string.ok, null).show();
+            return false;
+        }
+        TermuxSession created = service.createTermuxSession(executable, null, null,
+            TermuxConstants.TERMUX_HOME_DIR_PATH, false, "nelsenzen");
+        if (created == null) return false;
+        setCurrentSession(created.getTerminalSession());
+        mActivity.getDrawer().closeDrawers();
+        return true;
+    }
+
     /** Open a local browser terminal without sending input to the current shell or SSH session. */
     public void openBrowser() {
         openBrowser(new File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".local/bin/terminal-browser-local"));
