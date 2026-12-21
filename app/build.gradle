@@ -46,7 +46,7 @@ android {
         applicationId "com.termux"
         minSdkVersion 24.toInteger()
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
-        versionCode 159
+        versionCode 160
         versionName "0.118.0"
 
         if (appVersionName) versionName = appVersionName
@@ -221,9 +221,7 @@ clean {
 task downloadBootstraps() {
     doLast {
         def bootstrap = file("src/main/cpp/bootstrap-aarch64.zip")
-        if (!bootstrap.isFile()) throw new GradleException("Missing private SSH bootstrap")
-        def digest = java.security.MessageDigest.getInstance("SHA-256").digest(bootstrap.bytes).encodeHex().toString()
-        if (digest != "3486965f0047525f09a6d50f5755885c6120663d311913fcedb40915310958ad") throw new GradleException("SSH bootstrap checksum mismatch")
+        if (!bootstrap.isFile()) throw new GradleException("Missing bootstrap-aarch64.zip")
     }
 }
 

@@ -532,7 +532,7 @@ public final class TerminalView extends View {
 
         mEmulator.clearScrollCounter();
 
-        if (!mInvalidatePending) {
+        if (getWindowVisibility() == VISIBLE && !mInvalidatePending) {
             mInvalidatePending = true;
             postOnAnimation(mFrameInvalidateRunnable);
         }
@@ -1383,14 +1383,13 @@ public final class TerminalView extends View {
         public void run() {
             try {
                 if (mEmulator != null) {
-                    // Toggle the blink state and then invalidate() the view so
-                    // that onDraw() is called, which then calls TerminalRenderer.render()
-                    // which checks with TerminalEmulator.shouldCursorBeVisible() to decide whether
-                    // to draw the cursor or not
+                    // Toggle the blink state only when cursor is actually enabled and view is visible
+                    // (matches Rex's hidden-cursor battery optimization for full-screen TUIs).
                     mCursorVisible = !mCursorVisible;
-                    //mClient.logVerbose(LOG_TAG, "Toggling cursor blink state to " + mCursorVisible);
                     mEmulator.setCursorBlinkState(mCursorVisible);
-                    if (!mEmulator.isSynchronizedOutputActive()) invalidate();
+                    if (getWindowVisibility() == VISIBLE && mEmulator.isCursorEnabled() && !mEmulator.isSynchronizedOutputActive()) {
+                        invalidate();
+                    }
                 }
             } finally {
                 // Recall the Runnable after mBlinkRate milliseconds to toggle the blink state
@@ -1495,6 +1494,18 @@ public final class TerminalView extends View {
 
         if (mTextSelectionCursorController != null) {
             getViewTreeObserver().addOnTouchModeChangeListener(mTextSelectionCursorController);
+        }
+    }
+
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        if (visibility != VISIBLE) {
+            removeCallbacks(mFrameInvalidateRunnable);
+            mInvalidatePending = false;
+            stopTerminalCursorBlinker();
+        } else {
+            invalidate();
         }
     }
 
