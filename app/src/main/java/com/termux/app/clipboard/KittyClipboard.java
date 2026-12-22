@@ -41,7 +41,8 @@ public final class KittyClipboard {
     public void onFocus(boolean focused) {
         if (focused && !observing) { clipboard().addPrimaryClipChangedListener(historyListener); observing=true; }
         else if (!focused && observing) { clipboard().removePrimaryClipChangedListener(historyListener); observing=false; }
-        if (focused) captureCurrent();
+        // Screenshots first, so the current clipboard item stays at the top of the history.
+        if (focused) { KittyClipboardHistory.get(activity).rememberScreenshots(); captureCurrent(); }
     }
     private void captureCurrent() {
         if (!foreground() || !activity.hasWindowFocus()) return;

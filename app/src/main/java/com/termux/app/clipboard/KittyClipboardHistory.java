@@ -23,6 +23,8 @@ public final class KittyClipboardHistory {
     static final int MAX_ITEMS = 100;
     static final long MAX_BYTES = 64L * 1024 * 1024;
     static final int MAX_TEXT_BYTES = 512 * 1024;
+    static final int MAX_SCREENSHOTS = 10;
+    static final long SCREENSHOT_WINDOW_MS = 24L * 60 * 60 * 1000;
     static final ExecutorService IO = Executors.newSingleThreadExecutor();
     private static KittyClipboardHistory instance;
     private final Context context;
@@ -57,6 +59,37 @@ public final class KittyClipboardHistory {
             try { record(clip); }
             catch (Exception error) { android.util.Log.w("KittyClipboardHistory", "Could not save clipboard item"); }
         });
+    }
+    /**
+     * Save screenshots taken since the last look. The clipboard listener only runs while Termux has focus, so
+     * a screenshot replaced by a later copy (dictation, another app) would otherwise never reach this history.
+     */
+    public void rememberScreenshots() {
+        IO.execute(() -> {
+            try { importScreenshots(System.currentTimeMillis()); }
+            catch (Exception error) { android.util.Log.w("KittyClipboardHistory", "Could not import screenshots"); }
+        });
+    }
+    synchronized void importScreenshots(long now) throws Exception {
+        android.content.SharedPreferences prefs = context.getSharedPreferences("kitty-clipboard",Context.MODE_PRIVATE);
+        long last = prefs.getLong("screenshot-id", 0), newest = last;
+        List<ClipData> found = new ArrayList<>();
+        Uri images = android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+        try (Cursor rows = context.getContentResolver().query(images, new String[]{"_id","mime_type"},
+                "_id>? AND date_added>? AND _size>0 AND _data LIKE '%/Screenshot%'",
+                new String[]{String.valueOf(last), String.valueOf((now - SCREENSHOT_WINDOW_MS)/1000)}, "_id DESC")) {
+            while (rows != null && rows.moveToNext() && found.size() < MAX_SCREENSHOTS) {
+                long id = rows.getLong(0);
+                newest = Math.max(newest, id);
+                found.add(0, new ClipData("Screenshot", new String[]{rows.getString(1)},
+                    new ClipData.Item(android.content.ContentUris.withAppendedId(images, id))));
+            }
+        }
+        for (ClipData clip : found) {
+            // One deleted or unreadable screenshot must not block the others.
+            try { record(clip); } catch (Exception error) { android.util.Log.w("KittyClipboardHistory", "Skipped a screenshot"); }
+        }
+        if (newest != last) prefs.edit().putLong("screenshot-id", newest).apply();
     }
     synchronized void record(ClipData clip) throws Exception {
         if (paused() || clip == null || clip.getItemCount() == 0) return;

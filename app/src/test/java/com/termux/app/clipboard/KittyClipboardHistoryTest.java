@@ -36,6 +36,40 @@ public class KittyClipboardHistoryTest {
         assertEquals("one",restored.getItemAt(0).getText());
         assertEquals("<b>one</b>",restored.getItemAt(0).getHtmlText());
     }
+    /** MediaStore stand-in: two screenshots, the second one unreadable. */
+    public static class Screenshots extends android.content.ContentProvider {
+        static final byte[] PNG={(byte)137,80,78,71,13,10,26,10,9};
+        static String[] args;
+        @Override public boolean onCreate(){return true;}
+        @Override public android.database.Cursor query(Uri u,String[] p,String w,String[] a,String o){
+            args=a;
+            android.database.MatrixCursor rows=new android.database.MatrixCursor(new String[]{"_id","mime_type"});
+            for(long id:new long[]{8,7}) if(id>Long.parseLong(a[0])) rows.addRow(new Object[]{id,"image/png"});
+            return rows;
+        }
+        @Override public String getType(Uri u){return "image/png";}
+        @Override public android.os.ParcelFileDescriptor openFile(Uri u,String m) throws java.io.FileNotFoundException {
+            if(u.getLastPathSegment().equals("8")) throw new java.io.FileNotFoundException();
+            try { File f=File.createTempFile("shot",".png"); Files.write(f.toPath(),PNG);
+                return android.os.ParcelFileDescriptor.open(f,android.os.ParcelFileDescriptor.MODE_READ_ONLY); }
+            catch(java.io.IOException e){throw new java.io.FileNotFoundException();}
+        }
+        @Override public Uri insert(Uri u,android.content.ContentValues v){return null;}
+        @Override public int delete(Uri u,String w,String[] a){return 0;}
+        @Override public int update(Uri u,android.content.ContentValues v,String w,String[] a){return 0;}
+    }
+    @Test public void missedScreenshotIsImportedOnceBelowTheCurrentClip() throws Exception {
+        ShadowContentResolver.registerProviderInternal("media",Robolectric.buildContentProvider(Screenshots.class).create("media").get());
+        history.importScreenshots(System.currentTimeMillis());
+        history.record(ClipData.newPlainText("Willow","dictated later"));
+        assertEquals(2,history.entries().size());
+        assertEquals("dictated later",history.entries().get(0).text);
+        assertTrue(history.entries().get(1).image());
+        long id=history.entries().get(1).id; history.remove(id);
+        history.importScreenshots(System.currentTimeMillis());
+        assertEquals("8",Screenshots.args[0]);
+        assertEquals("deleted entry must not come back",1,history.entries().size());
+    }
     @Test public void repeatedCopyMovesToFrontWithoutDuplicates() throws Exception {
         history.record(ClipData.newPlainText("Test","first"));
         history.record(ClipData.newPlainText("Test","second"));
